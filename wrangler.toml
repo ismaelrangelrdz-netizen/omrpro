@@ -5,4 +5,4 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "omr_pro_db"
-database_id = "PEGA_AQUI_TU_DATABASE_ID"
+database_id = "b23a8783-0774-48a1-861d-9de7f6eec577"
