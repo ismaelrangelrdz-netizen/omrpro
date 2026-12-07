@@ -1,0 +1,3284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Calificador OMR Pro 2.0 — Exámenes de Alvéolos</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #eff6ff;
+      --success: #16a34a;
+      --success-dark: #15803d;
+      --success-light: #dcfce7;
+      --danger: #dc2626;
+      --danger-light: #fee2e2;
+      --warning: #d97706;
+      --warning-light: #fef3c7;
+      --radius: 12px;
+      --shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; max-width: 100%; overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg); color: var(--text); line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .auth-overlay {
+      position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .auth-card {
+      background: #ffffff; width: 100%; max-width: 430px; border-radius: 16px;
+      padding: 1.8rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .auth-logo {
+      width: 48px; height: 48px; background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #fff; font-weight: 800; border-radius: 12px; display: flex;
+      align-items: center; justify-content: center; margin-bottom: 0.9rem; font-size: 1.05rem;
+    }
+    .auth-card h2 { font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 0.25rem; }
+    .auth-card p { font-size: 0.83rem; color: #475569; margin-bottom: 1.15rem; }
+    .auth-field { margin-bottom: 0.85rem; }
+    .auth-field label { display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem; }
+    .auth-field input {
+      width: 100%; padding: 0.62rem 0.8rem; border: 1.5px solid #cbd5e1; border-radius: 9px;
+      font-size: 0.92rem; font-weight: 600;
+    }
+    .auth-field input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    .auth-alert {
+      background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;
+      padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.8rem; font-weight: 600;
+      margin-bottom: 0.9rem; display: none;
+    }
+
+    .admin-wrapper {
+      max-width: 1180px; margin: 1.5rem auto; padding: 0 1rem 3rem; display: none;
+    }
+    .admin-header {
+      background: #0f172a; color: #fff; padding: 1rem 1.25rem; border-radius: 12px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 0.75rem; margin-bottom: 1.25rem;
+    }
+
+    header.topbar {
+      background: #0f172a; color: #ffffff; padding: 0.75rem 1rem;
+      position: sticky; top: 0; z-index: 40; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    .topbar-inner {
+      max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .brand-icon {
+      width: 38px; height: 38px; flex-shrink: 0;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.92rem; color: #ffffff;
+    }
+    .brand-title h1 { font-size: 1rem; font-weight: 700; line-height: 1.2; }
+    .brand-title span { display: block; font-size: 0.74rem; color: #94a3b8; }
+
+    nav.tabs {
+      display: flex; background: #1e293b; padding: 4px; border-radius: 10px;
+      gap: 4px; flex-wrap: wrap;
+    }
+    nav.tabs button {
+      border: none; background: transparent; color: #cbd5e1; padding: 0.52rem 0.85rem;
+      border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; min-height: 38px;
+    }
+    nav.tabs button:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+    nav.tabs button.active { background: var(--primary); color: #ffffff; }
+    .badge-count {
+      background: rgba(255, 255, 255, 0.22); color: #ffffff; font-size: 0.72rem;
+      font-weight: 700; padding: 1px 7px; border-radius: 99px;
+    }
+
+    main.container { width: 100%; max-width: 1360px; margin: 1.15rem auto; padding: 0 0.95rem 3rem; }
+    .tab-panel { display: none; width: 100%; }
+    .tab-panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 1.2rem; align-items: start; }
+    @media (max-width: 980px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border-light);
+      border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.15rem; margin-bottom: 1.15rem;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 0.65rem; padding-bottom: 0.75rem; margin-bottom: 0.95rem; border-bottom: 1px solid var(--border-light);
+    }
+    .card-header h2 { font-size: 1.02rem; font-weight: 700; }
+
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.85rem; margin-bottom: 0.9rem; }
+    .form-group { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+    label { font-size: 0.79rem; font-weight: 600; color: var(--text-muted); }
+
+    input[type="text"], input[type="search"], input[type="number"], input[type="password"], input[type="datetime-local"], select {
+      width: 100%; padding: 0.54rem 0.75rem; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.88rem; color: var(--text); background: var(--surface); min-height: 38px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    input:disabled, select:disabled { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      padding: 0.52rem 0.92rem; border-radius: 8px; font-size: 0.84rem; font-weight: 600;
+      border: 1px solid transparent; cursor: pointer; user-select: none; min-height: 38px; white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-warning { background: var(--warning-light); color: #92400e; border-color: #fde68a; }
+    .btn-danger { background: var(--danger-light); color: var(--danger); border-color: #fecaca; }
+    .btn-outline { background: var(--surface); color: var(--text); border-color: var(--border); }
+    .btn-sm { padding: 0.38rem 0.68rem; font-size: 0.78rem; min-height: 32px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+
+    .lock-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      padding: 0.65rem 0.85rem; border-radius: 10px; border: 1px solid var(--border-light);
+      background: var(--surface-alt); margin-bottom: 0.95rem;
+    }
+    .lock-bar.locked { background: #fefce8; border-color: #facc15; }
+    .switch-wrap { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; user-select: none; }
+    .switch-toggle { position: relative; width: 48px; height: 26px; background: #94a3b8; border-radius: 99px; transition: background 0.2s; flex-shrink: 0; }
+    .switch-toggle::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+      background: #fff; border-radius: 50%; transition: transform 0.2s;
+    }
+    input[type="checkbox"].sr-check { position: absolute; opacity: 0; pointer-events: none; }
+    input[type="checkbox"].sr-check:checked + .switch-toggle { background: var(--warning); }
+    input[type="checkbox"].sr-check:checked + .switch-toggle::after { transform: translateX(22px); }
+    input[type="checkbox"].sr-check.green:checked + .switch-toggle { background: var(--success); }
+
+    .exam-bar {
+      display: flex; flex-direction: column; gap: 0.55rem; background: var(--primary-light);
+      border: 1px solid #bfdbfe; padding: 0.75rem; border-radius: 10px; margin-bottom: 1rem;
+    }
+    .exam-bar-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .exam-bar-row select { flex: 1; min-width: 140px; font-weight: 600; }
+    .filter-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+    @media (max-width: 600px) { .filter-grid-3 { grid-template-columns: 1fr; } }
+
+    .stepper-box { display: flex; align-items: center; gap: 0.4rem; }
+    .stepper-box input[type="number"] { text-align: center; font-weight: 700; width: 74px; flex-shrink: 0; }
+    .stepper-box input[type="range"] { flex: 1; min-width: 60px; accent-color: var(--primary); }
+    .quick-chips { display: flex; gap: 0.35rem; margin-top: 0.35rem; flex-wrap: wrap; }
+    .chip-btn {
+      border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-muted);
+      font-size: 0.74rem; font-weight: 700; padding: 3px 9px; border-radius: 6px; cursor: pointer;
+    }
+
+    .key-capture-tabs {
+      display: flex; gap: 0.4rem; background: var(--surface-alt); border: 1px solid var(--border-light);
+      padding: 4px; border-radius: 9px; margin-bottom: 0.75rem;
+    }
+    .key-capture-tab-btn {
+      flex: 1; border: none; background: transparent; color: var(--text-muted); font-size: 0.8rem;
+      font-weight: 700; padding: 0.45rem 0.65rem; border-radius: 7px; cursor: pointer;
+    }
+    .key-capture-tab-btn.active { background: var(--primary); color: #fff; }
+    .teacher-scan-panel { background: #fffbeb; border: 1px solid #fde68a; border-radius: 9px; padding: 0.75rem; margin-bottom: 0.8rem; }
+
+    .key-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)); gap: 0.45rem;
+      max-height: 360px; overflow-y: auto; padding: 0.45rem; border: 1px solid var(--border-light);
+      border-radius: 8px; background: var(--surface-alt);
+    }
+    .key-item {
+      display: flex; align-items: center; justify-content: space-between; background: var(--surface);
+      padding: 0.38rem 0.55rem; border-radius: 7px; border: 1px solid var(--border-light);
+    }
+    .key-num { font-weight: 700; font-size: 0.8rem; color: var(--text-muted); min-width: 28px; }
+    .key-opts { display: flex; gap: 4px; }
+    .opt-btn {
+      width: 27px; height: 27px; border-radius: 50%; border: 1.5px solid var(--border);
+      background: #fff; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); cursor: pointer;
+    }
+    .opt-btn.selected { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .letter-scale-viewport { background: #cbd5e1; padding: 0.85rem; border-radius: 10px; overflow: hidden; display: flex; justify-content: center; }
+    .letter-scale-box { position: relative; overflow: hidden; flex-shrink: 0; }
+    .letter-sheet {
+      background: #fff; width: 215.9mm; height: 279.4mm; padding: 6mm;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22); display: grid; gap: 3.5mm; color: #000; transform-origin: top left;
+    }
+    .letter-sheet.layout-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    .letter-sheet.layout-2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    .letter-sheet.layout-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+    .letter-sheet.layout-6 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: 2.5mm; padding: 4.5mm; }
+    .letter-sheet.layout-8 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); gap: 2mm; padding: 4mm; }
+
+    .omr-ticket { position: relative; border: 1px dashed #94a3b8; background: #fff; overflow: hidden; width: 100%; height: 100%; }
+    .fiducial {
+      position: absolute; width: 5.4mm; height: 5.4mm; transform: translate(-50%, -50%);
+      background: #000 !important; box-shadow: inset 0 0 0 10mm #000 !important; z-index: 5;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fiducial::after { content: ""; width: 2.1mm; height: 2.1mm; background: #fff !important; box-shadow: inset 0 0 0 10mm #fff !important; }
+    .layout-6 .fiducial, .layout-8 .fiducial { width: 4.4mm; height: 4.4mm; }
+    .layout-6 .fiducial::after, .layout-8 .fiducial::after { width: 1.7mm; height: 1.7mm; }
+    .fiducial.tl { left: 5%; top: 4.2%; }
+    .fiducial.tr { left: 95%; top: 4.2%; }
+    .fiducial.bl { left: 5%; top: 95.8%; }
+    .fiducial.br { left: 95%; top: 95.8%; }
+
+    .ticket-header-abs { position: absolute; left: 11%; right: 11%; top: 1.9%; text-align: center; border-bottom: 1pt solid #000; padding-bottom: 0.6mm; }
+    .ticket-title { font-size: 9pt; font-weight: 800; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .layout-4 .ticket-title { font-size: 8pt; }
+    .layout-6 .ticket-title, .layout-8 .ticket-title { font-size: 7pt; }
+    .ticket-sub { font-size: 6.5pt; color: #334155; }
+    .layout-6 .ticket-sub, .layout-8 .ticket-sub { font-size: 5.5pt; }
+
+    .sync-bit-abs { position: absolute; transform: translate(-50%, -50%); width: 3.1mm; height: 1.8mm; border: 0.8pt solid #000 !important; z-index: 4; }
+    .sync-bit-abs.b1 { background: #000 !important; box-shadow: inset 0 0 0 10mm #000 !important; }
+    .sync-bit-abs.b0 { background: #fff !important; box-shadow: inset 0 0 0 10mm #fff !important; }
+    .layout-6 .sync-bit-abs, .layout-8 .sync-bit-abs { width: 2.5mm; height: 1.4mm; }
+
+    .student-labels-abs { position: absolute; left: 8.5%; right: 8.5%; top: 11.6%; display: grid; grid-template-columns: 2.55fr 1fr; gap: 2.2mm; }
+    .field-outer-label { font-size: 5.4pt; font-weight: 800; text-transform: uppercase; color: #1e293b; }
+    .layout-6 .field-outer-label, .layout-8 .field-outer-label { font-size: 4.5pt; }
+    .student-fields-abs { position: absolute; left: 8.5%; right: 8.5%; top: 13.7%; height: 8.6%; display: grid; grid-template-columns: 2.55fr 1fr; gap: 2.2mm; }
+    .name-box { border: 1.1pt solid #000; border-radius: 3px; background: #fff; height: 100%; }
+
+    .omr-qnum-abs { position: absolute; transform: translate(-100%, -50%); font-size: 7.5pt; font-weight: 700; padding-right: 1.1mm; }
+    .layout-4 .omr-qnum-abs { font-size: 6.8pt; }
+    .layout-6 .omr-qnum-abs { font-size: 6.1pt; }
+    .layout-8 .omr-qnum-abs { font-size: 5.5pt; }
+    .omr-ticket.cols-3 .omr-qnum-abs { font-size: 6.3pt; padding-right: 0.8mm; }
+    .omr-ticket.cols-4 .omr-qnum-abs { font-size: 5.6pt; padding-right: 0.6mm; }
+
+    .omr-bubble-abs {
+      position: absolute; transform: translate(-50%, -50%); width: 4.5mm; height: 4.5mm;
+      border: 1.2pt solid #000; border-radius: 50%; display: flex; align-items: center;
+      justify-content: center; font-size: 6.6pt; font-weight: 700; background: #fff;
+    }
+    .layout-2 .omr-bubble-abs { width: 4.1mm; height: 4.1mm; font-size: 6.1pt; }
+    .layout-4 .omr-bubble-abs { width: 3.8mm; height: 3.8mm; font-size: 5.7pt; }
+    .layout-6 .omr-bubble-abs { width: 3.3mm; height: 3.3mm; font-size: 5.1pt; border-width: 1pt; }
+    .layout-8 .omr-bubble-abs { width: 2.9mm; height: 2.9mm; font-size: 4.6pt; border-width: 0.9pt; }
+    .omr-ticket.cols-3 .omr-bubble-abs { width: 3.5mm; height: 3.5mm; font-size: 5.3pt; border-width: 1pt; }
+    .omr-ticket.cols-4 .omr-bubble-abs { width: 3.0mm; height: 3.0mm; font-size: 4.7pt; border-width: 0.95pt; }
+
+    .omr-row-guide-abs { position: absolute; transform: translateY(-50%); border-bottom: 0.35pt solid #e2e8f0; }
+    .ticket-footer-abs { position: absolute; left: 11%; right: 11%; bottom: 1.4%; font-size: 5.2pt; text-align: center; color: #475569; }
+    .ticket-footer-abs .credit-line { display: block; font-weight: 700; color: #1e293b; }
+
+    .scanner-stage {
+      position: relative; width: 100%; background: #0f172a; border-radius: 10px;
+      overflow: hidden; min-height: 340px; display: flex; align-items: center; justify-content: center;
+    }
+    video#cameraVideo { width: 100%; max-height: 460px; object-fit: contain; display: none; background: #000; }
+    video#cameraVideo.active { display: block; }
+    .camera-overlay-guide { position: absolute; inset: 0; pointer-events: none; display: none; align-items: center; justify-content: center; }
+    .camera-overlay-guide.active { display: flex; }
+    .guide-frame {
+      width: 68%; height: 76%; border: 2px dashed rgba(56, 189, 248, 0.85); border-radius: 10px;
+      position: relative; box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35);
+    }
+    .guide-frame.shape-landscape { width: 74%; height: auto; aspect-ratio: 4 / 3; max-height: 72%; }
+    .guide-frame.shape-wide { width: 76%; height: auto; aspect-ratio: 16 / 10; max-height: 62%; }
+    .guide-frame.shape-portrait { width: auto; height: 78%; aspect-ratio: 3 / 4; max-width: 74%; }
+    .guide-frame.locked-on { border-color: #22c55e; border-style: solid; }
+    .guide-corner { position: absolute; width: 18px; height: 18px; border: 4px solid #22c55e; }
+    .guide-corner.tl { top: -3px; left: -3px; border-right: none; border-bottom: none; }
+    .guide-corner.tr { top: -3px; right: -3px; border-left: none; border-bottom: none; }
+    .guide-corner.bl { bottom: -3px; left: -3px; border-right: none; border-top: none; }
+    .guide-corner.br { bottom: -3px; right: -3px; border-left: none; border-top: none; }
+    .guide-label {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88); color: #fff; font-size: 0.74rem; padding: 4px 12px; border-radius: 99px; white-space: nowrap;
+    }
+    .live-mini-preview {
+      position: absolute; top: 10px; right: 10px; width: 112px; background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #22c55e; border-radius: 8px; padding: 4px; display: none; z-index: 15; color: #fff; text-align: center;
+    }
+    .live-mini-preview.active { display: block; }
+    .live-mini-preview img { width: 100%; height: 112px; object-fit: cover; border-radius: 4px; }
+    .live-mini-preview span { display: block; font-size: 0.72rem; font-weight: 800; color: #4ade80; margin-top: 3px; }
+    canvas#reviewCanvas { max-width: 100%; max-height: 480px; display: none; cursor: crosshair; touch-action: none; }
+    canvas#reviewCanvas.active { display: block; }
+    .scanner-placeholder { text-align: center; color: #94a3b8; padding: 2rem 1.25rem; }
+
+    .score-banner {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 0.75rem; background: var(--surface-alt); border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.95rem; margin-bottom: 1rem;
+    }
+    .score-big { font-size: 2.2rem; font-weight: 800; color: var(--primary); line-height: 1; }
+    .score-details { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.8rem; font-weight: 600; }
+    .pill-ok { background: var(--success-light); color: var(--success); padding: 3px 8px; border-radius: 6px; }
+    .pill-err { background: var(--danger-light); color: var(--danger); padding: 3px 8px; border-radius: 6px; }
+    .pill-blank { background: var(--warning-light); color: var(--warning); padding: 3px 8px; border-radius: 6px; }
+    .pill-double { background: #ffedd5; color: #c2410c; padding: 3px 8px; border-radius: 6px; }
+
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border-light); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 0.65rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border-light); vertical-align: middle; }
+    th { background: var(--surface-alt); font-weight: 700; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; white-space: nowrap; }
+    .thumb-img { width: 42px; height: 54px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; }
+
+    .status-msg { font-size: 0.82rem; padding: 0.55rem 0.8rem; border-radius: 8px; margin-top: 0.65rem; display: none; }
+    .status-msg.info { display: block; background: var(--primary-light); color: var(--primary-dark); }
+    .status-msg.success { display: block; background: var(--success-light); color: var(--success); }
+    .status-msg.error { display: block; background: var(--danger-light); color: var(--danger); }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); display: none; align-items: center; justify-content: center; z-index: 100; padding: 1rem; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; max-width: 580px; width: 100%; padding: 1.2rem; max-height: 92vh; overflow-y: auto; }
+
+    .cloud-sync-bar { background: #1e293b; border-top: 1px solid #334155; padding: 0.45rem 1rem; color: #e2e8f0; }
+    .cloud-sync-inner { max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+    .cloud-status-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .cloud-status-pill.online { background: rgba(22, 163, 74, 0.24); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .cloud-status-pill.syncing { background: rgba(59, 130, 246, 0.24); color: #93c5fd; }
+    .cloud-status-pill.error { background: rgba(220, 38, 38, 0.24); color: #fca5a5; }
+    .cloud-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .cloud-status-pill.online .cloud-dot { background: #22c55e; }
+    .cloud-status-pill.syncing .cloud-dot { background: #3b82f6; }
+    .cloud-status-pill.error .cloud-dot { background: #ef4444; }
+
+    .v2-tools { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 0; }
+    .v2-panel { margin: 16px 0; padding: 16px; border: 1px solid #94a3b8; border-radius: 14px; background: #fff; }
+    .v2-scroll { overflow: auto; max-height: 340px; }
+    .v2-flag { outline: 2px solid #d97706; }
+
+    @media print {
+      @page { size: letter portrait; margin: 0; }
+      body { background: #fff !important; }
+      header.topbar, .no-print, #tab-scanner, #tab-students, #tab-results, #tab-audit, .config-col, .auth-overlay, .admin-wrapper { display: none !important; }
+      main.container, #tab-config, .grid-2, .preview-col, .letter-scale-viewport, .letter-scale-box {
+        display: block !important; margin: 0 !important; padding: 0 !important; transform: none !important;
+      }
+      .letter-sheet { width: 215.9mm !important; height: 279.4mm !important; box-shadow: none !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <div class="auth-logo">OMR</div>
+      <h2 id="authTitle">Acceso al Sistema OMR Pro</h2>
+      <p id="authSubtitle">Ingresa tu <strong>Usuario (Room de trabajo)</strong> y contraseña asignada.</p>
+
+      <div class="auth-alert" id="authAlert"></div>
+
+      <form id="loginForm">
+        <div class="auth-field">
+          <label for="loginUsername">Usuario / Room de Trabajo (o ADMIN)</label>
+          <input type="text" id="loginUsername" placeholder="Ej. ESCUELA-14 o ADMIN" autocomplete="username" required>
+        </div>
+        <div class="auth-field">
+          <label for="loginPassword">Contraseña</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password" required>
+        </div>
+        <div class="auth-field" id="operatorFieldGroup">
+          <label for="loginOperator">Tu Nombre (para identificar tus cambios en el Room)</label>
+          <input type="text" id="loginOperator" placeholder="Ej. Prof. Ismael Rangel">
+        </div>
+        <button type="submit" class="btn btn-primary" id="btnLoginSubmit" style="width:100%; margin-top:0.4rem; font-size:0.95rem;">
+          🔐 Iniciar Sesión
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="admin-wrapper" id="adminPanelWrapper">
+    <div class="admin-header">
+      <div>
+        <h2 style="font-size:1.15rem;">🛡️ Panel de Administración — Usuarios / Rooms</h2>
+        <span style="font-size:0.78rem; color:#94a3b8;">Crea rooms de trabajo, define vigencia de acceso y tiempo de re-autenticación obligatoria</span>
+      </div>
+      <div class="btn-group">
+        <button type="button" class="btn btn-outline btn-sm" id="btnAdminRefresh" style="background:#1e293b; color:#fff; border-color:#475569;">🔄 Actualizar Lista</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnAdminLogout">Cerrar Sesión Admin</button>
+      </div>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);">
+      <div class="card">
+        <div class="card-header">
+          <h2>➕ Crear o Renovar Usuario / Room</h2>
+        </div>
+        <form id="adminCreateRoomForm">
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <label for="admRoomCode">Usuario / Nombre del Room (ej. SECUNDARIA-12)</label>
+            <input type="text" id="admRoomCode" placeholder="ESCUELA-01" style="text-transform:uppercase; font-weight:700;" required>
+          </div>
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <label for="admRoomPass">Contraseña de Acceso</label>
+            <input type="text" id="admRoomPass" placeholder="Ej. Clave2026" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <label for="admExpiryPreset">Caducidad de la Cuenta (Vigencia de uso)</label>
+            <select id="admExpiryPreset">
+              <option value="168">1 Semana (7 días)</option>
+              <option value="336">2 Semanas (14 días)</option>
+              <option value="720" selected>1 Mes (30 días)</option>
+              <option value="2160">3 Meses (90 días)</option>
+              <option value="4320">6 Meses (180 días)</option>
+              <option value="8760">1 Año (365 días)</option>
+              <option value="custom">Personalizado (Elegir fecha/hora o días)...</option>
+            </select>
+          </div>
+
+          <div class="form-row" id="admCustomExpiryBox" style="display:none; background:#f8fafc; padding:0.65rem; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:0.75rem;">
+            <div class="form-group">
+              <label for="admCustomDays">O indicar Días exactos:</label>
+              <input type="number" id="admCustomDays" min="1" max="3650" placeholder="Ej. 10">
+            </div>
+            <div class="form-group">
+              <label for="admCustomDate">O fecha y hora exacta:</label>
+              <input type="datetime-local" id="admCustomDate">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <label for="admReauthPreset">Volver a pedir contraseña en navegador abierto cada:</label>
+            <select id="admReauthPreset">
+              <option value="60">Cada 1 Hora (Pruebas / alta seguridad)</option>
+              <option value="720">Cada 12 Horas</option>
+              <option value="1440">Cada 24 Horas (1 día)</option>
+              <option value="10080" selected>Cada 1 Semana (7 días)</option>
+              <option value="20160">Cada 2 Semanas (14 días)</option>
+              <option value="43200">Cada 1 Mes (30 días)</option>
+              <option value="custom">Personalizado (en minutos)...</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="admCustomReauthBox" style="display:none; margin-bottom:0.75rem;">
+            <label for="admCustomReauthMinutes">Minutos para volver a pedir contraseña (ej. 10080 = 7 días):</label>
+            <input type="number" id="admCustomReauthMinutes" min="1" value="10080">
+          </div>
+
+          <button type="submit" class="btn btn-success" style="width:100%;">💾 Guardar / Activar Usuario</button>
+          <div id="adminFormStatus" class="status-msg"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>📋 Usuarios / Rooms Registrados</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Usuario / Room</th>
+                <th>Estado</th>
+                <th>Caducidad Cuenta</th>
+                <th>Re-pedir Clave</th>
+                <th>Datos</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="adminRoomsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mainAppWrapper" style="display:none;">
+    <header class="topbar no-print">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-icon">OMR</div>
+          <div class="brand-title">
+            <h1>Calificador OMR Pro 2.0</h1>
+            <span style="color:#e2e8f0; font-weight:600;">Creado por Profr. Ing. Ismael Rangel Rdz</span>
+          </div>
+        </div>
+        <nav class="tabs" id="mainTabsNav">
+          <button type="button" class="active" data-tab="config">1. Claves e Impresión</button>
+          <button type="button" data-tab="scanner">2. Escanear Hoja</button>
+          <button type="button" data-tab="students">3. Alumnos <span class="badge-count" id="studentsBadge">0</span></button>
+          <button type="button" data-tab="results">4. Resultados <span class="badge-count" id="resultsBadge">0</span></button>
+          <button type="button" data-tab="audit">5. Bitácora <span class="badge-count" id="auditBadge">0</span></button>
+        </nav>
+      </div>
+
+      <div class="cloud-sync-bar">
+        <div class="cloud-sync-inner">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.65rem;">
+            <span style="font-size:0.8rem; font-weight:800; color:#93c5fd;">🏢 Room: <span id="activeRoomLabel" style="color:#fff;">---</span></span>
+            <span style="font-size:0.75rem; color:#cbd5e1;">👤 Operador: <strong id="activeOperatorLabel">---</strong></span>
+            <span style="font-size:0.72rem; color:#fbbf24;" id="sessionExpiryLabel"></span>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <span class="cloud-status-pill" id="cloudStatusPill">
+              <span class="cloud-dot"></span>
+              <span id="cloudStatusText">Conectando...</span>
+            </span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnCloudSyncNow" style="min-height:28px; padding:0.2rem 0.6rem; background:#0f172a; color:#e2e8f0; border-color:#475569;">🔄 Sincronizar</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btnLogoutRoom" style="min-height:28px; padding:0.2rem 0.6rem;">🔒 Bloquear / Salir</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="v2-tools no-print">
+        <button class="btn btn-outline" id="v2Backup">Descargar respaldo completo</button>
+        <button class="btn btn-outline" id="v2Restore">Restaurar respaldo</button>
+        <input type="file" id="v2File" accept=".json" hidden>
+        <button class="btn btn-outline" id="v2Stats">Análisis por reactivo</button>
+        <button class="btn btn-outline" id="v2Export">Exportar reactivos CSV</button>
+      </div>
+      <section id="v2Panel" class="v2-panel no-print" hidden></section>
+
+      <section id="tab-config" class="tab-panel active">
+        <div class="grid-2">
+          <div class="config-col">
+            <div class="card">
+              <div class="card-header">
+                <h2>Gestor de Exámenes y Claves</h2>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnNewExam">+ Nuevo</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnDuplicateExam">Duplicar</button>
+                  <button type="button" class="btn btn-danger btn-sm" id="btnDeleteExam">Eliminar</button>
+                </div>
+              </div>
+
+              <div class="exam-bar">
+                <div class="exam-bar-row">
+                  <input type="search" id="searchExamInput" placeholder="🔍 Buscar examen por nombre, grupo o clave..." style="background:#ffffff;">
+                </div>
+                <div class="filter-grid-3">
+                  <select id="filterGestorPeriod"><option value="ALL">Periodo: Todos</option></select>
+                  <select id="filterGestorTrimester">
+                    <option value="ALL">Trimestre: Todos</option>
+                    <option value="Trimestre 1">Trimestre 1</option>
+                    <option value="Trimestre 2">Trimestre 2</option>
+                    <option value="Trimestre 3">Trimestre 3</option>
+                  </select>
+                  <select id="filterGestorSemester">
+                    <option value="ALL">Semestre: Todos</option>
+                    <option value="Semestre 1">Semestre 1</option>
+                    <option value="Semestre 2">Semestre 2</option>
+                    <option value="Semestre 3">Semestre 3</option>
+                    <option value="Semestre 4">Semestre 4</option>
+                    <option value="Semestre 5">Semestre 5</option>
+                    <option value="Semestre 6">Semestre 6</option>
+                  </select>
+                </div>
+                <div id="examSearchFeedback" style="font-size:0.76rem; font-weight:600; color:var(--primary-dark);"></div>
+                <div class="exam-bar-row">
+                  <select id="examSelector" style="background:#ffffff;"></select>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnExportExams">Exportar JSON</button>
+                  <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer;">
+                    Importar JSON
+                    <input type="file" id="importExamsInput" accept=".json" style="display:none;">
+                  </label>
+                </div>
+              </div>
+
+              <div class="lock-bar locked" id="examLockBar">
+                <div>
+                  <div style="font-size:0.84rem; font-weight:700;" id="lockStatusTitle">🔒 Examen Protegido (ON)</div>
+                  <div style="font-size:0.74rem; color:var(--text-muted);" id="lockStatusSub">La clave y configuración están bloqueadas para evitar modificaciones por error.</div>
+                </div>
+                <label class="switch-wrap">
+                  <span style="font-size:0.78rem; font-weight:800; color:var(--text-muted);" id="lockSwitchText">ON</span>
+                  <input type="checkbox" class="sr-check" id="examLockSwitch" checked>
+                  <span class="switch-toggle"></span>
+                </label>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group" style="flex:1.8;">
+                  <label for="examTitle">Nombre del Examen / Materia</label>
+                  <input type="text" id="examTitle" placeholder="Ej. Examen Diagnóstico">
+                </div>
+                <div class="form-group" style="flex:0.9;">
+                  <label for="examGroup">Grupo (ej. 1A)</label>
+                  <input type="text" id="examGroup" placeholder="Ej. 1A">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="examPeriod">Periodo / Ciclo</label>
+                  <input type="text" id="examPeriod" list="periodCycleSuggestions" placeholder="Ej. 2026-1">
+                  <datalist id="periodCycleSuggestions">
+                    <option value="2026-1"><option value="2026-2"><option value="2026-2027">
+                    <option value="Parcial 1"><option value="Parcial 2"><option value="Parcial 3">
+                  </datalist>
+                </div>
+                <div class="form-group">
+                  <label for="examTrimester">Trimestre</label>
+                  <select id="examTrimester">
+                    <option value="">-- Ninguno --</option>
+                    <option value="Trimestre 1">Trimestre 1</option>
+                    <option value="Trimestre 2">Trimestre 2</option>
+                    <option value="Trimestre 3">Trimestre 3</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="examSemester">Semestre</label>
+                  <select id="examSemester">
+                    <option value="">-- Ninguno --</option>
+                    <option value="Semestre 1">Semestre 1</option>
+                    <option value="Semestre 2">Semestre 2</option>
+                    <option value="Semestre 3">Semestre 3</option>
+                    <option value="Semestre 4">Semestre 4</option>
+                    <option value="Semestre 5">Semestre 5</option>
+                    <option value="Semestre 6">Semestre 6</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="questionCount">Cantidad de Reactivos (5 en 5 hasta 100)</label>
+                  <div class="stepper-box">
+                    <button type="button" class="btn btn-outline btn-sm" id="btnDecQuestions">−5</button>
+                    <input type="number" id="questionCount" min="5" max="100" step="5" value="20">
+                    <button type="button" class="btn btn-outline btn-sm" id="btnIncQuestions">+5</button>
+                    <input type="range" id="questionRange" min="5" max="100" step="5" value="20">
+                  </div>
+                  <div class="quick-chips">
+                    <button type="button" class="chip-btn" data-q="10">10</button>
+                    <button type="button" class="chip-btn" data-q="20">20</button>
+                    <button type="button" class="chip-btn" data-q="30">30</button>
+                    <button type="button" class="chip-btn" data-q="50">50</button>
+                    <button type="button" class="chip-btn" data-q="75">75</button>
+                    <button type="button" class="chip-btn" data-q="100">100</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="sheetLayout">Boletas por Hoja Carta</label>
+                  <select id="sheetLayout">
+                    <option value="auto">Automático (Recomendado)</option>
+                    <option value="1">1 por hoja (Carta)</option>
+                    <option value="2">2 por hoja (Media carta)</option>
+                    <option value="4">4 por hoja (2×2)</option>
+                    <option value="6">6 por hoja (2×3)</option>
+                    <option value="8">8 por hoja (2×4)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="margin-bottom:0.55rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                  <label>Modalidad de Captura de Clave de Respuestas</label>
+                  <span id="keyProgress" style="font-size:0.78rem; font-weight:700; color:var(--primary);">20/20 definidas</span>
+                </div>
+                <div class="key-capture-tabs">
+                  <button type="button" class="key-capture-tab-btn active" id="btnModeManualKey">⌨️ Captura Manual / Teclado</button>
+                  <button type="button" class="key-capture-tab-btn" id="btnModeScanTeacherKey">📷 Escanear Hoja del Maestro</button>
+                </div>
+              </div>
+
+              <div id="manualKeyCaptureBox" class="form-group" style="margin-bottom:0.85rem;">
+                <label for="quickKeyInput">Captura rápida por teclado (letras A, B, C o D seguidas)</label>
+                <input type="text" id="quickKeyInput" placeholder="Ej. ABCDABCDAB..." maxlength="100" style="text-transform:uppercase; letter-spacing:2px; font-weight:700;">
+              </div>
+
+              <div id="teacherScanCaptureBox" class="teacher-scan-panel" style="display:none;">
+                <div style="font-size:0.82rem; font-weight:700; color:#92400e; margin-bottom:0.35rem;">📄 Captura desde Hoja Resuelta por el Maestro</div>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-warning btn-sm" id="btnOpenKeyScanner" style="font-weight:700;">📷 Abrir Escáner de Hoja del Maestro</button>
+                  <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer; background:#ffffff;">
+                    📁 Subir Foto de Hoja Resuelta
+                    <input type="file" id="directUploadTeacherKeyInput" accept="image/*" capture="environment" style="display:none;">
+                  </label>
+                </div>
+              </div>
+
+              <div class="key-grid" id="answerKeyGrid"></div>
+            </div>
+          </div>
+
+          <div class="preview-col">
+            <div class="card">
+              <div class="card-header no-print">
+                <h2>Vista Previa Hoja Carta (21.6 × 27.9 cm)</h2>
+                <button type="button" class="btn btn-success" id="btnPrintSheet">🖨️ Imprimir Hoja Carta</button>
+              </div>
+              <div class="letter-scale-viewport" id="letterScaleViewport">
+                <div class="letter-scale-box" id="letterScaleBox">
+                  <div id="letterSheet" class="letter-sheet layout-2"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-scanner" class="tab-panel">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2>Lector Óptico de Alvéolos</h2>
+                <span id="activeExamBadge" style="font-size:0.78rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:4px 10px; border-radius:99px;"></span>
+              </div>
+
+              <div style="background:var(--primary-light); border:1px solid #bfdbfe; border-radius:9px; padding:0.75rem 0.8rem; margin-bottom:0.85rem;">
+                <div style="margin-bottom:0.45rem;">
+                  <input type="search" id="scannerExamSearchInput" placeholder="Buscar examen..." style="background:#ffffff; font-size:0.84rem; min-height:35px;">
+                </div>
+                <div class="filter-grid-3" style="margin-bottom:0.55rem;">
+                  <select id="filterScannerPeriod"><option value="ALL">Periodo: Todos</option></select>
+                  <select id="filterScannerTrimester">
+                    <option value="ALL">Trimestre: Todos</option>
+                    <option value="Trimestre 1">Trimestre 1</option>
+                    <option value="Trimestre 2">Trimestre 2</option>
+                    <option value="Trimestre 3">Trimestre 3</option>
+                  </select>
+                  <select id="filterScannerSemester">
+                    <option value="ALL">Semestre: Todos</option>
+                    <option value="Semestre 1">Semestre 1</option>
+                    <option value="Semestre 2">Semestre 2</option>
+                    <option value="Semestre 3">Semestre 3</option>
+                    <option value="Semestre 4">Semestre 4</option>
+                    <option value="Semestre 5">Semestre 5</option>
+                    <option value="Semestre 6">Semestre 6</option>
+                  </select>
+                </div>
+                <div id="scannerExamFilterFeedback" style="font-size:0.73rem; font-weight:600; color:var(--primary-dark); margin-bottom:0.45rem;"></div>
+
+                <div class="form-row" style="margin-bottom:0;">
+                  <div class="form-group" style="flex:1.6;">
+                    <label for="scannerExamSelect" style="color:var(--primary-dark); font-weight:700;">📝 Examen Seleccionado</label>
+                    <select id="scannerExamSelect" style="font-weight:700; background:#ffffff;"></select>
+                  </div>
+                  <div class="form-group" style="flex:1;">
+                    <label for="scannerTargetGroupSelect" style="color:var(--primary-dark); font-weight:700;">👥 Grupo de Captura</label>
+                    <select id="scannerTargetGroupSelect" style="font-weight:700; background:#ffffff;"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.6rem; background:var(--surface-alt); border:1px solid var(--border-light); padding:0.6rem 0.8rem; border-radius:9px; margin-bottom:0.85rem;">
+                <label class="switch-wrap">
+                  <input type="checkbox" class="sr-check green" id="autoScanSwitch">
+                  <span class="switch-toggle"></span>
+                  <span style="font-size:0.8rem; font-weight:700;">Auto-lectura continua</span>
+                </label>
+                <label class="switch-wrap">
+                  <input type="checkbox" class="sr-check green" id="autoSaveSwitch">
+                  <span class="switch-toggle"></span>
+                  <span style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Auto-guardar al detectar</span>
+                </label>
+              </div>
+
+              <div class="btn-group" style="margin-bottom:0.65rem;">
+                <label class="btn btn-outline" style="margin:0; cursor:pointer;">
+                  📁 Tomar Foto / Subir
+                  <input type="file" id="uploadSheetInput" accept="image/*" capture="environment" style="display:none;">
+                </label>
+                <button type="button" class="btn btn-outline" id="btnSimulateScan">🧪 Simular Hoja</button>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; justify-content:space-between; background:#0f172a; padding:0.55rem 0.7rem; border-radius:10px 10px 0 0;">
+                <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
+                  <button type="button" class="btn btn-primary" id="btnStartCamera">📷 Activar Cámara</button>
+                  <button type="button" class="btn btn-success" id="btnCaptureFrame" style="display:none;">⚡ Capturar Ahora</button>
+                  <button type="button" class="btn btn-danger" id="btnStopCamera" style="display:none;">Detener Cámara</button>
+                </div>
+                <span id="topCameraHint" style="font-size:0.75rem; color:#94a3b8; font-weight:600;">Visor de captura</span>
+              </div>
+
+              <div class="scanner-stage" id="scannerStage" style="border-radius:0 0 10px 10px;">
+                <div class="scanner-placeholder" id="scannerPlaceholder">
+                  <div style="font-size:2.2rem; margin-bottom:0.4rem;">📄</div>
+                  <p style="font-weight:700; color:#e2e8f0;">Lector Óptico Listo</p>
+                </div>
+                <video id="cameraVideo" autoplay playsinline muted></video>
+                <canvas id="liveOverlayCanvas" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; display:none; z-index:6;"></canvas>
+                <div class="camera-overlay-guide" id="cameraGuide">
+                  <div class="guide-frame" id="guideFrame">
+                    <div class="guide-corner tl"></div><div class="guide-corner tr"></div>
+                    <div class="guide-corner bl"></div><div class="guide-corner br"></div>
+                    <div class="guide-label" id="guideLabelText">Buscando las 4 marcas negras...</div>
+                  </div>
+                </div>
+                <div class="live-mini-preview" id="liveMiniPreview">
+                  <img id="liveMiniImg" src="" alt="Última lectura">
+                  <span id="liveMiniScore">Calif: 10.0</span>
+                </div>
+                <canvas id="reviewCanvas"></canvas>
+              </div>
+
+              <div id="scannerStatus" class="status-msg"></div>
+              <div id="cornerAdjustControls" style="display:none; margin-top:0.75rem; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                <span style="font-size:0.78rem; color:var(--text-muted);">💡 Arrastra los <strong>4 puntos azules</strong> a las esquinas negras para recalibrar.</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btnReprocess">🔄 Recalcular Lectura</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-header"><h2>Resultado de Lectura OMR + OCR</h2></div>
+              <div class="score-banner">
+                <div>
+                  <div style="font-size:0.76rem; font-weight:700; color:var(--text-muted);">CALIFICACIÓN</div>
+                  <div class="score-big" id="currentScore">--</div>
+                </div>
+                <div class="score-details">
+                  <span class="pill-ok" id="statCorrect">0 Aciertos</span>
+                  <span class="pill-err" id="statWrong">0 Errores</span>
+                  <span class="pill-blank" id="statBlank">0 Blancos</span>
+                  <span class="pill-double" id="statDouble" style="display:none;">0 Dobles</span>
+                </div>
+              </div>
+
+              <div class="form-row" style="margin-bottom:0.65rem;">
+                <div class="form-group">
+                  <label for="studentNameInput">Texto Detectado por OCR (editable)</label>
+                  <input type="text" id="studentNameInput" placeholder="Nombre leído de la hoja...">
+                </div>
+                <div class="form-group">
+                  <label for="studentGroupInput">Grupo Detectado (ej. 2A)</label>
+                  <div style="display:flex; gap:0.4rem;">
+                    <input type="text" id="studentGroupInput" placeholder="Ej. 2A" style="font-weight:700; text-transform:uppercase;">
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRetryOCR">Releer OCR</button>
+                  </div>
+                </div>
+              </div>
+
+              <div style="background:var(--primary-light); border:1px solid #bfdbfe; border-radius:9px; padding:0.7rem 0.8rem; margin-bottom:0.85rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.45rem; flex-wrap:wrap;">
+                  <label for="matchedStudentSelect" style="color:var(--primary-dark); font-weight:700; margin:0;">🎓 Buscar o Asignar Alumno Registrado</label>
+                  <span id="matchConfidenceBadge" style="font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:99px; background:#e2e8f0; color:#475569;">Sin coincidencia</span>
+                </div>
+                <div style="margin-bottom:0.45rem;">
+                  <input type="search" id="scannerStudentSearchInput" placeholder="🔍 Buscar alumno por nombre..." style="background:#ffffff; font-size:0.84rem; min-height:34px;">
+                </div>
+                <select id="matchedStudentSelect" style="font-weight:600; background:#ffffff; margin-bottom:0.45rem;">
+                  <option value="">-- No vinculado (capturar en el grupo activo) --</option>
+                </select>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                  <span id="unmatchedGroupHint" style="font-size:0.73rem; color:var(--primary-dark);"></span>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnQuickRegisterStudent" style="background:#ffffff; font-size:0.73rem; padding:3px 8px; min-height:26px;">➕ Registrar en este grupo</button>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn-success" id="btnSaveResult" style="width:100%; padding:0.75rem; font-size:0.95rem;" disabled>💾 Guardar Calificación</button>
+
+              <div style="margin-top:1.1rem;">
+                <label style="display:block; margin-bottom:0.45rem;">Desglose por Reactivo</label>
+                <div id="breakdownGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:0.4rem; max-height:240px; overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-students" class="tab-panel">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2>Cargar Alumnos y Grupos</h2>
+                <div class="btn-group">
+                  <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer;">
+                    📂 Importar CSV / TXT
+                    <input type="file" id="importStudentsCsvInput" accept=".csv,.txt" style="display:none;">
+                  </label>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnExportStudentsCsv">Exportar CSV</button>
+                </div>
+              </div>
+
+              <div style="background:var(--surface-alt); border:1px solid var(--border-light); border-radius:9px; padding:0.8rem; margin-bottom:1rem;">
+                <div style="font-size:0.82rem; font-weight:700; margin-bottom:0.55rem;">➕ Agregar Alumno Individual</div>
+                <div class="form-row" style="margin-bottom:0.5rem;">
+                  <div class="form-group" style="flex:2;">
+                    <label for="singleStudentName">Nombre Completo</label>
+                    <input type="text" id="singleStudentName" placeholder="Ej. Sofía Martínez Hernández">
+                  </div>
+                  <div class="form-group" style="max-width:130px;">
+                    <label for="singleStudentGroup">Grupo</label>
+                    <input type="text" id="singleStudentGroup" placeholder="Ej. 2A" style="text-transform:uppercase; font-weight:700;">
+                  </div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btnAddSingleStudent">Agregar a la Lista</button>
+              </div>
+
+              <div>
+                <div style="font-size:0.82rem; font-weight:700; margin-bottom:0.35rem;">📋 Carga Masiva</div>
+                <div class="form-row" style="margin-bottom:0.55rem;">
+                  <div class="form-group">
+                    <label for="bulkDefaultGroup">Grupo por defecto</label>
+                    <input type="text" id="bulkDefaultGroup" placeholder="Ej. 2A" style="text-transform:uppercase; font-weight:700;">
+                  </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0.65rem;">
+                  <textarea id="bulkStudentsTextarea" rows="7" placeholder="Sofía Martínez Hernández, 2A&#10;Carlos Eduardo Ramírez, 2A" style="width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:0.85rem;"></textarea>
+                </div>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-success" id="btnBulkImportStudents">💾 Cargar Alumnos</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnLoadSampleStudents">Lista de Ejemplo</button>
+                </div>
+                <div id="studentsStatusMsg" class="status-msg"></div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2>Padrón de Alumnos Registrados</h2>
+                <button type="button" class="btn btn-danger btn-sm" id="btnClearStudents">Vaciar Padrón</button>
+              </div>
+              <div class="form-row" style="margin-bottom:0.85rem;">
+                <div class="form-group"><input type="search" id="searchStudentsInput" placeholder="Buscar alumno..."></div>
+                <div class="form-group" style="max-width:190px;"><select id="filterStudentsGroupSelect"><option value="ALL">Todos los grupos</option></select></div>
+              </div>
+              <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.85rem; font-size:0.78rem; font-weight:700;">
+                <span class="pill-ok" id="studentsTotalPill">0 Alumnos</span>
+                <span style="background:var(--primary-light); color:var(--primary-dark); padding:3px 9px; border-radius:6px;" id="studentsGroupsPill">0 Grupos</span>
+              </div>
+              <div class="table-wrap" style="max-height:470px; overflow-y:auto;">
+                <table>
+                  <thead><tr><th style="width:42px;">#</th><th>Nombre</th><th style="width:95px;">Grupo</th><th style="width:85px;">Acción</th></tr></thead>
+                  <tbody id="studentsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-results" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Registro de Calificaciones por Examen y Grupo</h2>
+            <div class="btn-group">
+              <input type="search" id="searchResultsInput" placeholder="Buscar..." style="width:auto; min-width:200px;">
+              <select id="filterExamResults" style="width:auto; min-width:180px;"><option value="ALL">Todos los exámenes</option></select>
+              <select id="filterGroupResults" style="width:auto; min-width:135px;"><option value="ALL">Todos los grupos</option></select>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPrintResults">🖨️ Imprimir</button>
+              <button type="button" class="btn btn-success btn-sm" id="btnExportCSV">📊 CSV</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnClearResults">Borrar Historial</button>
+            </div>
+          </div>
+
+          <div class="form-row" style="margin-bottom:1rem;">
+            <div class="card" style="margin:0; padding:0.85rem; background:var(--surface-alt);">
+              <div style="font-size:0.74rem; color:var(--text-muted); font-weight:700;">ALUMNOS EVALUADOS</div>
+              <div style="font-size:1.45rem; font-weight:800;" id="summaryCount">0</div>
+            </div>
+            <div class="card" style="margin:0; padding:0.85rem; background:var(--surface-alt);">
+              <div style="font-size:0.74rem; color:var(--text-muted); font-weight:700;">PROMEDIO</div>
+              <div style="font-size:1.45rem; font-weight:800; color:var(--primary);" id="summaryAvg">0.0</div>
+            </div>
+            <div class="card" style="margin:0; padding:0.85rem; background:var(--surface-alt);">
+              <div style="font-size:0.74rem; color:var(--text-muted); font-weight:700;">APROBADOS (≥ 6.0)</div>
+              <div style="font-size:1.45rem; font-weight:800; color:var(--success);" id="summaryPass">0%</div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Boleta</th><th>Alumno</th><th>Grupo</th><th>Examen</th><th>Aciertos</th><th>Calif.</th><th>Fecha</th><th>Acción</th></tr>
+              </thead>
+              <tbody id="resultsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-audit" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>📜 Bitácora de Actividad y Cambios del Room</h2>
+            <button type="button" class="btn btn-outline btn-sm" id="btnRefreshAudit">🔄 Actualizar Bitácora</button>
+          </div>
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.85rem;">
+            Aquí se registran automáticamente los exámenes creados o eliminados, alumnos capturados y calificaciones guardadas por cualquier usuario conectado a este Room.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:155px;">Fecha y Hora</th>
+                  <th style="width:160px;">Usuario / Operador</th>
+                  <th style="width:170px;">Acción</th>
+                  <th>Detalle del Cambio</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="imageModal">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 id="modalStudentName" style="font-size:0.96rem;">Boleta Escaneada</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseModal">Cerrar</button>
+      </div>
+      <img id="modalImage" src="" alt="Boleta" style="width:100%; border-radius:8px; border:1px solid var(--border);">
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="keyScannerModal">
+    <div class="modal-box" style="max-width:720px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+        <h3 style="font-size:1rem;">📷 Escanear Hoja de Respuestas del Maestro</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseKeyModal">Cerrar</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem; background:#0f172a; padding:0.55rem 0.7rem; border-radius:10px 10px 0 0;">
+        <div class="btn-group">
+          <button type="button" class="btn btn-primary btn-sm" id="btnStartKeyCam">📷 Activar Cámara</button>
+          <button type="button" class="btn btn-success btn-sm" id="btnCaptureKeyCam" style="display:none;">⚡ Capturar Ahora</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnStopKeyCam" style="display:none;">Detener Cámara</button>
+          <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer; background:#ffffff;">
+            📁 Subir Foto
+            <input type="file" id="uploadKeySheetInput" accept="image/*" capture="environment" style="display:none;">
+          </label>
+        </div>
+        <label class="switch-wrap" style="font-size:0.75rem; font-weight:700; color:#cbd5e1;">
+          <input type="checkbox" class="sr-check green" id="keyAutoCaptureSwitch">
+          <span class="switch-toggle"></span>
+          <span>Auto-captura</span>
+        </label>
+      </div>
+      <div id="keyScannerStage" style="position:relative; background:#0f172a; border-radius:0 0 10px 10px; overflow:hidden; min-height:330px; display:flex; align-items:center; justify-content:center; margin-bottom:0.65rem;">
+        <div id="keyCamPlaceholder" style="color:#94a3b8; font-size:0.82rem; text-align:center; padding:1.75rem;">Escáner de Hoja del Maestro Listo</div>
+        <video id="keyCamVideo" autoplay playsinline muted style="width:100%; max-height:430px; object-fit:contain; display:none; background:#000;"></video>
+        <canvas id="keyLiveOverlayCanvas" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; display:none; z-index:6;"></canvas>
+        <div class="camera-overlay-guide" id="keyCameraGuide">
+          <div class="guide-frame" id="keyGuideFrame">
+            <div class="guide-corner tl"></div><div class="guide-corner tr"></div>
+            <div class="guide-corner bl"></div><div class="guide-corner br"></div>
+            <div class="guide-label" id="keyGuideLabel">Buscando 4 esquinas...</div>
+          </div>
+        </div>
+        <canvas id="keyPreviewCanvas" style="max-width:100%; max-height:450px; display:none; cursor:crosshair;"></canvas>
+      </div>
+      <div id="keyCornerAdjustBar" style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem; background:#f8fafc; padding:0.5rem 0.7rem; border-radius:8px;">
+        <span style="font-size:0.75rem; color:var(--text-muted);">Arrastra los 4 puntos azules si necesitas ajustar.</span>
+        <div style="display:flex; align-items:center; gap:0.4rem;">
+          <select id="keyDetectedCountSelect" style="padding:2px 6px; font-size:0.76rem; min-height:28px; width:auto;"></select>
+          <button type="button" class="btn btn-outline btn-sm" id="btnReprocessKey">🔄 Recalcular</button>
+        </div>
+      </div>
+      <div id="keyScanStatus" class="status-msg"></div>
+      <div id="keyScanResultBox" style="display:none; background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:0.75rem; margin-top:0.65rem;">
+        <div style="font-size:0.79rem; font-weight:700; margin-bottom:0.45rem;" id="keyScanSummaryText"></div>
+        <div id="keyScanDetectedBadges" style="display:flex; flex-wrap:wrap; gap:5px; max-height:155px; overflow-y:auto; margin-bottom:0.65rem;"></div>
+        <button type="button" class="btn btn-success" id="btnApplyScannedKey" style="width:100%;">✅ Aplicar respuestas</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const AUTH_STORAGE_KEY = 'omr_auth_session_v1';
+    let authSession = null;
+    let sessionWatchTimer = null;
+    let pendingAuditEvents = [];
+    let auditLogsList = [];
+
+    function loadAuthSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.token || !parsed.sessionExpiresAt) return null;
+        if (Date.now() >= Number(parsed.sessionExpiresAt)) {
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+          return null;
+        }
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveAuthSession(sess) {
+      authSession = sess;
+      if (sess) {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(sess));
+      } else {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      }
+    }
+
+    function lockScreenWithMessage(msg, prefillRoom = '') {
+      stopCamera();
+      stopKeyCamera();
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
+      if (sessionWatchTimer) clearInterval(sessionWatchTimer);
+      saveAuthSession(null);
+
+      document.getElementById('mainAppWrapper').style.display = 'none';
+      document.getElementById('adminPanelWrapper').style.display = 'none';
+      document.getElementById('authOverlay').style.display = 'flex';
+      document.getElementById('loginPassword').value = '';
+      if (prefillRoom) document.getElementById('loginUsername').value = prefillRoom;
+
+      const alertEl = document.getElementById('authAlert');
+      if (msg) {
+        alertEl.textContent = msg;
+        alertEl.style.display = 'block';
+      } else {
+        alertEl.style.display = 'none';
+      }
+    }
+
+    function startSessionExpirationWatcher() {
+      if (sessionWatchTimer) clearInterval(sessionWatchTimer);
+      sessionWatchTimer = setInterval(() => {
+        if (!authSession) return;
+        const now = Date.now();
+        if (now >= Number(authSession.sessionExpiresAt)) {
+          const prevRoom = authSession.role === 'room' ? authSession.room : '';
+          lockScreenWithMessage('⏰ Tu tiempo de sesión terminó. Por seguridad, ingresa nuevamente tu contraseña.', prevRoom);
+        }
+      }, 5000);
+    }
+
+    function logAuditEvent(action, details) {
+      if (!authSession || authSession.role !== 'room') return;
+      const actor = authSession.actor || 'Docente';
+      pendingAuditEvents.push({ action, details, created_at: Date.now(), actor });
+      auditLogsList.unshift({
+        id: 'local_' + Date.now(),
+        actor,
+        action,
+        details,
+        created_at: Date.now()
+      });
+      renderAuditLogs();
+      scheduleCloudPush();
+    }
+
+    function renderAuditLogs() {
+      const badge = document.getElementById('auditBadge');
+      if (badge) badge.textContent = auditLogsList.length;
+      const tbody = document.getElementById('auditTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (auditLogsList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:2rem;">Aún no hay movimientos registrados en este Room.</td></tr>';
+        return;
+      }
+
+      auditLogsList.forEach(item => {
+        const tr = document.createElement('tr');
+        const dt = new Date(Number(item.created_at)).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+        let badgeColor = 'background:#eff6ff; color:#1d4ed8;';
+        if (/ELIMIN|BORR/i.test(item.action)) badgeColor = 'background:#fee2e2; color:#dc2626;';
+        else if (/CALIFIC|CRE|ALUMNO/i.test(item.action)) badgeColor = 'background:#dcfce7; color:#15803d;';
+
+        tr.innerHTML = `
+          <td style="font-size:0.78rem; color:var(--text-muted); white-space:nowrap;">${escapeHtml(dt)}</td>
+          <td style="font-weight:700;">${escapeHtml(item.actor || 'Docente')}</td>
+          <td><span style="padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:800; ${badgeColor}">${escapeHtml(item.action)}</span></td>
+          <td style="font-size:0.83rem;">${escapeHtml(item.details)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function bindAuthAndAdmin() {
+      const loginForm = document.getElementById('loginForm');
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btnLoginSubmit');
+        const alertEl = document.getElementById('authAlert');
+        alertEl.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Verificando...';
+
+        try {
+          const username = document.getElementById('loginUsername').value.trim().toUpperCase();
+          const password = document.getElementById('loginPassword').value.trim();
+          const operatorName = document.getElementById('loginOperator').value.trim() || 'Docente';
+
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, operatorName })
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ok) {
+            alertEl.textContent = data.error || 'No se pudo iniciar sesión.';
+            alertEl.style.display = 'block';
+            return;
+          }
+
+          if (data.role === 'admin') {
+            saveAuthSession({
+              token: data.token,
+              role: 'admin',
+              room: 'ADMIN',
+              sessionExpiresAt: Date.now() + 12 * 60 * 60 * 1000
+            });
+            openAdminWorkspace();
+          } else {
+            saveAuthSession({
+              token: data.token,
+              role: 'room',
+              room: data.room,
+              actor: data.actor,
+              sessionExpiresAt: data.sessionExpiresAt,
+              accountExpiresAt: data.accountExpiresAt
+            });
+            openRoomWorkspace();
+          }
+        } catch (err) {
+          alertEl.textContent = 'Error de conexión con el servidor Cloudflare: ' + err.message;
+          alertEl.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🔐 Iniciar Sesión';
+        }
+      });
+
+      document.getElementById('btnLogoutRoom').addEventListener('click', () => {
+        const room = authSession ? authSession.room : '';
+        lockScreenWithMessage('Sesión bloqueada. Ingresa tu contraseña para volver a entrar.', room);
+      });
+
+      document.getElementById('btnAdminLogout').addEventListener('click', () => {
+        lockScreenWithMessage('Sesión de administrador cerrada.');
+      });
+
+      document.getElementById('btnAdminRefresh').addEventListener('click', loadAdminRoomsList);
+
+      document.getElementById('admExpiryPreset').addEventListener('change', (e) => {
+        document.getElementById('admCustomExpiryBox').style.display = e.target.value === 'custom' ? 'grid' : 'none';
+      });
+
+      document.getElementById('admReauthPreset').addEventListener('change', (e) => {
+        document.getElementById('admCustomReauthBox').style.display = e.target.value === 'custom' ? 'flex' : 'none';
+      });
+
+      document.getElementById('adminCreateRoomForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const statusEl = document.getElementById('adminFormStatus');
+        const roomCode = document.getElementById('admRoomCode').value.trim().toUpperCase();
+        const password = document.getElementById('admRoomPass').value.trim();
+
+        let accountExpiresAt = Date.now() + 30 * 24 * 3600 * 1000;
+        const expPreset = document.getElementById('admExpiryPreset').value;
+        if (expPreset === 'custom') {
+          const customDays = parseInt(document.getElementById('admCustomDays').value, 10);
+          const customDate = document.getElementById('admCustomDate').value;
+          if (customDate) {
+            accountExpiresAt = new Date(customDate).getTime();
+          } else if (customDays > 0) {
+            accountExpiresAt = Date.now() + customDays * 24 * 3600 * 1000;
+          }
+        } else {
+          accountExpiresAt = Date.now() + parseInt(expPreset, 10) * 3600 * 1000;
+        }
+
+        let reauthMinutes = 10080;
+        const reauthPreset = document.getElementById('admReauthPreset').value;
+        if (reauthPreset === 'custom') {
+          reauthMinutes = Math.max(1, parseInt(document.getElementById('admCustomReauthMinutes').value, 10) || 10080);
+        } else {
+          reauthMinutes = parseInt(reauthPreset, 10);
+        }
+
+        try {
+          const res = await fetch('/api/admin/create-room', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + authSession.token
+            },
+            body: JSON.stringify({
+              room_code: roomCode,
+              password,
+              account_expires_at: accountExpiresAt,
+              reauth_minutes: reauthMinutes
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            statusEl.textContent = data.error || 'Error al guardar usuario.';
+            statusEl.className = 'status-msg error';
+            return;
+          }
+          statusEl.textContent = `✅ Usuario / Room "${roomCode}" guardado y activo.`;
+          statusEl.className = 'status-msg success';
+          document.getElementById('admRoomCode').value = '';
+          document.getElementById('admRoomPass').value = '';
+          loadAdminRoomsList();
+        } catch (err) {
+          statusEl.textContent = 'Error de red: ' + err.message;
+          statusEl.className = 'status-msg error';
+        }
+      });
+
+      document.getElementById('btnRefreshAudit').addEventListener('click', () => syncWithCloud(false));
+    }
+
+    async function openAdminWorkspace() {
+      document.getElementById('authOverlay').style.display = 'none';
+      document.getElementById('mainAppWrapper').style.display = 'none';
+      document.getElementById('adminPanelWrapper').style.display = 'block';
+      startSessionExpirationWatcher();
+      await loadAdminRoomsList();
+    }
+
+    async function loadAdminRoomsList() {
+      const tbody = document.getElementById('adminRoomsTableBody');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem;">Cargando rooms...</td></tr>';
+      try {
+        const res = await fetch('/api/admin/rooms', {
+          headers: { 'Authorization': 'Bearer ' + authSession.token }
+        });
+        if (res.status === 401) {
+          lockScreenWithMessage('Sesión de administrador expirada.');
+          return;
+        }
+        const data = await res.json();
+        const rooms = data.rooms || [];
+        tbody.innerHTML = '';
+
+        if (rooms.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:var(--text-muted);">No hay usuarios creados aún. Crea el primero a la izquierda.</td></tr>';
+          return;
+        }
+
+        rooms.forEach(r => {
+          const isExpired = Date.now() > r.account_expires_at;
+          const statusHtml = isExpired
+            ? '<span class="pill-err">Caducado</span>'
+            : (r.is_active === 1 ? '<span class="pill-ok">Activo</span>' : '<span class="pill-blank">Suspendido</span>');
+
+          const expDateStr = new Date(r.account_expires_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+          const reauthLabel = r.reauth_minutes >= 1440
+            ? `Cada ${Math.round(r.reauth_minutes / 1440)} día(s)`
+            : `Cada ${r.reauth_minutes} min`;
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-weight:800;">${escapeHtml(r.room_code)}</td>
+            <td>${statusHtml}</td>
+            <td style="font-size:0.8rem;">${escapeHtml(expDateStr)}</td>
+            <td style="font-size:0.8rem;">${escapeHtml(reauthLabel)}</td>
+            <td style="font-size:0.76rem; color:var(--text-muted);">${r.counts.exams} ex • ${r.counts.students} al • ${r.counts.results} cal</td>
+            <td>
+              <div class="btn-group">
+                <button type="button" class="btn btn-outline btn-sm btn-toggle">${r.is_active === 1 ? 'Baja temp.' : 'Activar'}</button>
+                <button type="button" class="btn btn-primary btn-sm btn-ext">+30 días</button>
+                <button type="button" class="btn btn-danger btn-sm btn-del">Eliminar</button>
+              </div>
+            </td>
+          `;
+
+          tr.querySelector('.btn-toggle').addEventListener('click', async () => {
+            await fetch('/api/admin/update-room', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authSession.token },
+              body: JSON.stringify({ room_code: r.room_code, action: 'toggle_active', is_active: r.is_active === 1 ? 0 : 1 })
+            });
+            loadAdminRoomsList();
+          });
+
+          tr.querySelector('.btn-ext').addEventListener('click', async () => {
+            const newExp = Math.max(Date.now(), r.account_expires_at) + 30 * 24 * 3600 * 1000;
+            await fetch('/api/admin/update-room', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authSession.token },
+              body: JSON.stringify({ room_code: r.room_code, action: 'extend', account_expires_at: newExp, reauth_minutes: r.reauth_minutes })
+            });
+            loadAdminRoomsList();
+          });
+
+          tr.querySelector('.btn-del').addEventListener('click', async () => {
+            if (!confirm(`¿Eliminar permanentemente el usuario "${r.room_code}" y todos sus exámenes y calificaciones?`)) return;
+            await fetch('/api/admin/update-room', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authSession.token },
+              body: JSON.stringify({ room_code: r.room_code, action: 'delete' })
+            });
+            loadAdminRoomsList();
+          });
+
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:red;">Error: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function openRoomWorkspace() {
+      document.getElementById('authOverlay').style.display = 'none';
+      document.getElementById('adminPanelWrapper').style.display = 'none';
+      document.getElementById('mainAppWrapper').style.display = 'block';
+
+      document.getElementById('activeRoomLabel').textContent = authSession.room;
+      document.getElementById('activeOperatorLabel').textContent = authSession.actor || 'Docente';
+      const nextReauth = new Date(Number(authSession.sessionExpiresAt)).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+      document.getElementById('sessionExpiryLabel').textContent = `(Próxima validación: ${nextReauth})`;
+
+      startSessionExpirationWatcher();
+      loadStorageForRoom(authSession.room);
+      populateAcademicFilterDropdowns();
+      renderExamSelector();
+      loadActiveExamToUI();
+      renderStudentsTable();
+      renderResultsTable();
+      connectCloudRoom(authSession.room);
+    }
+
+    let STORAGE_EXAMS_KEY = 'omr_pro_exams_v8';
+    let STORAGE_RESULTS_KEY = 'omr_pro_results_v8';
+    let STORAGE_STUDENTS_KEY = 'omr_pro_students_v1';
+    let STORAGE_DELETED_KEY = 'omr_pro_deleted_v1';
+    const OPTIONS = ['A', 'B', 'C', 'D'];
+
+    let exams = [];
+    let activeExamId = null;
+    let results = [];
+    let students = [];
+    let deletedItems = { exams: {}, students: {}, results: {} };
+    let studentsSearchQuery = '';
+    let scannerStudentSearchQuery = '';
+    let currentMatchedStudentId = '';
+    let examSearchQuery = '';
+    let resultsSearchQuery = '';
+
+    let gestorFilterPeriod = 'ALL';
+    let gestorFilterTrimester = 'ALL';
+    let gestorFilterSemester = 'ALL';
+
+    let scannerExamSearchQuery = '';
+    let scannerFilterPeriod = 'ALL';
+    let scannerFilterTrimester = 'ALL';
+    let scannerFilterSemester = 'ALL';
+
+    let keyCamStream = null;
+    let pendingTeacherKey = null;
+    let keyContinuousTimer = null;
+    let keySourceCanvas = document.createElement('canvas');
+    let keyCorners = [];
+    let keyDraggingCornerIdx = -1;
+    let detectedTeacherQuestionCount = 20;
+
+    let cameraStream = null;
+    let continuousTimer = null;
+    let isProcessingFrame = false;
+    let lastAutoScanTime = 0;
+    let capturedSourceCanvas = document.createElement('canvas');
+    let hasCapturedImage = false;
+    let corners = [];
+    let draggingCornerIdx = -1;
+    let lastEvaluation = null;
+    let previewResizeObserver = null;
+
+    function normalizeStep5Count(val) {
+      let n = parseInt(val, 10);
+      if (isNaN(n) || n < 5) n = 5;
+      if (n > 100) n = 100;
+      n = Math.round(n / 5) * 5;
+      return Math.min(100, Math.max(5, n));
+    }
+
+    function createCompressedThumbnail(sourceCanvas, maxWidth = 360, quality = 0.55) {
+      if (!sourceCanvas || !sourceCanvas.width || !sourceCanvas.height) return '';
+      const scale = Math.min(1, maxWidth / sourceCanvas.width);
+      const w = Math.max(1, Math.round(sourceCanvas.width * scale));
+      const h = Math.max(1, Math.round(sourceCanvas.height * scale));
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = w;
+      tempCanvas.height = h;
+      const tCtx = tempCanvas.getContext('2d');
+      tCtx.fillStyle = '#ffffff';
+      tCtx.fillRect(0, 0, w, h);
+      tCtx.drawImage(sourceCanvas, 0, 0, w, h);
+      return tempCanvas.toDataURL('image/jpeg', quality);
+    }
+
+    function init() {
+      bindAuthAndAdmin();
+      bindNavigation();
+      bindExamControls();
+      bindKeyScannerModal();
+      bindStudentsControls();
+      bindScannerControls();
+      bindResultsControls();
+      initCloudSync();
+
+      const viewport = document.getElementById('letterScaleViewport');
+      if (viewport && typeof ResizeObserver !== 'undefined') {
+        previewResizeObserver = new ResizeObserver(() => updateSheetPreviewScale());
+        previewResizeObserver.observe(viewport);
+      }
+      window.addEventListener('resize', updateSheetPreviewScale);
+
+      const savedSess = loadAuthSession();
+      if (savedSess) {
+        authSession = savedSess;
+        if (savedSess.role === 'admin') {
+          openAdminWorkspace();
+        } else {
+          openRoomWorkspace();
+        }
+      } else {
+        lockScreenWithMessage('');
+      }
+    }
+
+    function loadStorageForRoom(roomCode) {
+      const prefix = `omr_room_${roomCode}_`;
+      STORAGE_EXAMS_KEY = prefix + 'exams';
+      STORAGE_RESULTS_KEY = prefix + 'results';
+      STORAGE_STUDENTS_KEY = prefix + 'students';
+      STORAGE_DELETED_KEY = prefix + 'deleted';
+
+      try {
+        const savedExams = JSON.parse(localStorage.getItem(STORAGE_EXAMS_KEY));
+        if (Array.isArray(savedExams) && savedExams.length > 0) {
+          exams = savedExams.map(e => {
+            const normCount = normalizeStep5Count(e.count || 20);
+            const k = Array.isArray(e.key) ? e.key.slice(0, normCount) : [];
+            while (k.length < normCount) k.push('A');
+            return { locked: true, period: '', trimester: '', semester: '', ...e, count: normCount, key: k };
+          });
+        } else {
+          exams = [createDefaultExam('Examen Diagnóstico', '1A', '2026-1', 'Trimestre 1', '', 20)];
+        }
+        activeExamId = exams[0].id;
+        results = JSON.parse(localStorage.getItem(STORAGE_RESULTS_KEY)) || [];
+        students = JSON.parse(localStorage.getItem(STORAGE_STUDENTS_KEY)) || [];
+        const savedDeleted = JSON.parse(localStorage.getItem(STORAGE_DELETED_KEY));
+        deletedItems = (savedDeleted && typeof savedDeleted === 'object')
+          ? { exams: savedDeleted.exams || {}, students: savedDeleted.students || {}, results: savedDeleted.results || {} }
+          : { exams: {}, students: {}, results: {} };
+      } catch {
+        exams = [createDefaultExam('Examen Diagnóstico', '1A', '2026-1', 'Trimestre 1', '', 20)];
+        activeExamId = exams[0].id;
+        results = [];
+        students = [];
+        deletedItems = { exams: {}, students: {}, results: {} };
+      }
+    }
+
+    function saveExams() {
+      const now = Date.now();
+      exams.forEach(e => { if (!e._updatedAt) e._updatedAt = now; });
+      const active = getActiveExam();
+      if (active) active._updatedAt = now;
+      localStorage.setItem(STORAGE_EXAMS_KEY, JSON.stringify(exams));
+      populateAcademicFilterDropdowns();
+      scheduleCloudPush();
+    }
+
+    function saveResults() {
+      const now = Date.now();
+      results.forEach(r => { if (!r._updatedAt) r._updatedAt = now; });
+      try {
+        localStorage.setItem(STORAGE_RESULTS_KEY, JSON.stringify(results));
+      } catch {
+        for (let i = results.length - 1; i >= 15; i--) {
+          if (results[i].thumbnail) delete results[i].thumbnail;
+        }
+        localStorage.setItem(STORAGE_RESULTS_KEY, JSON.stringify(results));
+      }
+      updateResultsBadge();
+      scheduleCloudPush();
+    }
+
+    function saveStudents() {
+      const now = Date.now();
+      students.forEach(s => { if (!s._updatedAt) s._updatedAt = now; });
+      localStorage.setItem(STORAGE_STUDENTS_KEY, JSON.stringify(students));
+      updateStudentsBadge();
+      scheduleCloudPush();
+    }
+
+    function saveDeletedItems() {
+      localStorage.setItem(STORAGE_DELETED_KEY, JSON.stringify(deletedItems));
+    }
+
+    function updateStudentsBadge() {
+      const badge = document.getElementById('studentsBadge');
+      if (badge) badge.textContent = students.length;
+    }
+
+    function createDefaultExam(title, group, period, trimester, semester, count) {
+      const safeCount = normalizeStep5Count(count || 20);
+      const key = [];
+      for (let i = 0; i < safeCount; i++) key.push(OPTIONS[i % 4]);
+      return {
+        id: 'ex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title: title || 'Nuevo Examen',
+        group: group || '',
+        period: period || '',
+        trimester: trimester || '',
+        semester: semester || '',
+        count: safeCount,
+        layout: 'auto',
+        locked: true,
+        key
+      };
+    }
+
+    function getActiveExam() {
+      return exams.find(e => e.id === activeExamId) || exams[0];
+    }
+
+    function formatAcademicTags(examObj) {
+      const parts = [];
+      if (examObj.period && examObj.period.trim()) parts.push(examObj.period.trim());
+      if (examObj.trimester && examObj.trimester.trim()) parts.push(examObj.trimester.trim());
+      if (examObj.semester && examObj.semester.trim()) parts.push(examObj.semester.trim());
+      return parts.join(' • ');
+    }
+
+    function formatExamTitleWithGroup(examObj) {
+      const t = (examObj.title || 'Examen').trim();
+      const g = (examObj.group || '').trim();
+      const acad = formatAcademicTags(examObj);
+      let base = t;
+      if (g && !t.toLowerCase().endsWith(g.toLowerCase())) base = `${t} ${g}`;
+      return acad ? `${base} [${acad}]` : base;
+    }
+
+    function getEffectiveLayout(exam) {
+      if (exam.layout && exam.layout !== 'auto') return parseInt(exam.layout, 10);
+      if (exam.count <= 10) return 6;
+      if (exam.count <= 15) return 4;
+      if (exam.count <= 25) return 2;
+      return 1;
+    }
+
+    function populateAcademicFilterDropdowns() {
+      const periodsSet = new Set(['2026-1', '2026-2']);
+      exams.forEach(e => { if (e.period && e.period.trim()) periodsSet.add(e.period.trim()); });
+      [document.getElementById('filterGestorPeriod'), document.getElementById('filterScannerPeriod')].forEach(sel => {
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = '<option value="ALL">Periodo: Todos</option>';
+        Array.from(periodsSet).sort().forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p;
+          opt.textContent = `Periodo: ${p}`;
+          sel.appendChild(opt);
+        });
+        if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+      });
+    }
+
+    function examMatchesFilters(ex, searchQuery, periodFilter, trimesterFilter, semesterFilter) {
+      if (periodFilter && periodFilter !== 'ALL' && (ex.period || '').trim().toLowerCase() !== periodFilter.trim().toLowerCase()) return false;
+      if (trimesterFilter && trimesterFilter !== 'ALL' && (ex.trimester || '').trim().toLowerCase() !== trimesterFilter.trim().toLowerCase()) return false;
+      if (semesterFilter && semesterFilter !== 'ALL' && (ex.semester || '').trim().toLowerCase() !== semesterFilter.trim().toLowerCase()) return false;
+      if (searchQuery) {
+        const haystack = `${ex.title || ''} ${ex.group || ''} ${ex.period || ''} ${ex.trimester || ''} ${ex.semester || ''} ${formatExamTitleWithGroup(ex)}`.toLowerCase();
+        if (!haystack.includes(searchQuery)) return false;
+      }
+      return true;
+    }
+
+    function switchTab(target) {
+      document.querySelectorAll('#mainTabsNav button').forEach(b => b.classList.toggle('active', b.dataset.tab === target));
+      document.querySelectorAll('.tab-panel').forEach(p => {
+        const isMatch = p.id === 'tab-' + target;
+        p.classList.toggle('active', isMatch);
+        p.style.display = isMatch ? 'block' : 'none';
+      });
+      if (target !== 'scanner') stopCamera();
+      else {
+        populateAcademicFilterDropdowns();
+        syncScannerSelectors();
+        updateScannerGuideShape();
+      }
+      if (target === 'config') requestAnimationFrame(updateSheetPreviewScale);
+      if (target === 'students') renderStudentsTable();
+      if (target === 'results') renderResultsTable();
+      if (target === 'audit') renderAuditLogs();
+    }
+
+    function bindNavigation() {
+      document.getElementById('mainTabsNav').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-tab]');
+        if (btn) switchTab(btn.dataset.tab);
+      });
+    }
+
+    function setKeyCaptureMode(mode) {
+      const btnManual = document.getElementById('btnModeManualKey');
+      const btnScan = document.getElementById('btnModeScanTeacherKey');
+      const manualBox = document.getElementById('manualKeyCaptureBox');
+      const scanBox = document.getElementById('teacherScanCaptureBox');
+      if (mode === 'scan') {
+        btnScan.classList.add('active'); btnManual.classList.remove('active');
+        manualBox.style.display = 'none'; scanBox.style.display = 'block';
+      } else {
+        btnManual.classList.add('active'); btnScan.classList.remove('active');
+        manualBox.style.display = 'block'; scanBox.style.display = 'none';
+      }
+    }
+
+    function applyExamLockState(isLocked) {
+      const bar = document.getElementById('examLockBar');
+      bar.classList.toggle('locked', isLocked);
+      document.getElementById('lockSwitchText').textContent = isLocked ? 'ON' : 'OFF';
+      document.getElementById('lockStatusTitle').textContent = isLocked ? '🔒 Examen Protegido (ON)' : '🔓 Edición Habilitada (OFF)';
+      document.getElementById('lockStatusSub').textContent = isLocked
+        ? 'La clave y configuración están bloqueadas para evitar modificaciones por error.'
+        : 'Activa el candado ON para proteger la clave contra cambios accidentales.';
+
+      ['examTitle', 'examGroup', 'examPeriod', 'examTrimester', 'examSemester', 'questionCount', 'questionRange', 'btnDecQuestions', 'btnIncQuestions', 'sheetLayout', 'quickKeyInput', 'btnOpenKeyScanner', 'directUploadTeacherKeyInput']
+        .forEach(id => { const el = document.getElementById(id); if (el) el.disabled = isLocked; });
+      document.querySelectorAll('.chip-btn, #answerKeyGrid .opt-btn').forEach(btn => { btn.disabled = isLocked; });
+    }
+
+    function setExamQuestionCount(newVal) {
+      const ex = getActiveExam();
+      if (ex.locked) return;
+      const val = normalizeStep5Count(newVal);
+      document.getElementById('questionCount').value = val;
+      document.getElementById('questionRange').value = val;
+      document.getElementById('quickKeyInput').maxLength = val;
+      ex.count = val;
+      while (ex.key.length < val) ex.key.push('A');
+      ex.key = ex.key.slice(0, val);
+      saveExams();
+      renderExamSelector();
+      renderAnswerKeyGrid();
+      renderLetterSheet();
+    }
+
+    function bindExamControls() {
+      document.getElementById('searchExamInput').addEventListener('input', (e) => { examSearchQuery = e.target.value.trim().toLowerCase(); renderExamSelector(true); });
+      document.getElementById('filterGestorPeriod').addEventListener('change', (e) => { gestorFilterPeriod = e.target.value; renderExamSelector(true); });
+      document.getElementById('filterGestorTrimester').addEventListener('change', (e) => { gestorFilterTrimester = e.target.value; renderExamSelector(true); });
+      document.getElementById('filterGestorSemester').addEventListener('change', (e) => { gestorFilterSemester = e.target.value; renderExamSelector(true); });
+      document.getElementById('btnModeManualKey').addEventListener('click', () => setKeyCaptureMode('manual'));
+      document.getElementById('btnModeScanTeacherKey').addEventListener('click', () => setKeyCaptureMode('scan'));
+
+      document.getElementById('examSelector').addEventListener('change', (e) => { activeExamId = e.target.value; loadActiveExamToUI(); });
+      document.getElementById('examLockSwitch').addEventListener('change', (e) => {
+        const ex = getActiveExam();
+        ex.locked = e.target.checked;
+        saveExams();
+        applyExamLockState(ex.locked);
+      });
+
+      document.getElementById('btnNewExam').addEventListener('click', () => {
+        const ex = createDefaultExam(`Examen #${exams.length + 1}`, '', '2026-1', 'Trimestre 1', '', 20);
+        exams.push(ex);
+        activeExamId = ex.id;
+        saveExams();
+        logAuditEvent('EXAMEN CREADO', `Se creó el examen "${ex.title}" (${ex.count} reactivos)`);
+        renderExamSelector();
+        loadActiveExamToUI();
+      });
+
+      document.getElementById('btnDuplicateExam').addEventListener('click', () => {
+        const curr = getActiveExam();
+        const copy = { ...curr, id: 'ex_' + Date.now(), title: curr.title + ' (Copia)', locked: true, key: [...curr.key] };
+        exams.push(copy);
+        activeExamId = copy.id;
+        saveExams();
+        logAuditEvent('EXAMEN DUPLICADO', `Se duplicó "${curr.title}" como "${copy.title}"`);
+        renderExamSelector();
+        loadActiveExamToUI();
+      });
+
+      document.getElementById('btnDeleteExam').addEventListener('click', () => {
+        const curr = getActiveExam();
+        if (curr.locked) return alert('Desactiva el candado de seguridad (OFF) antes de eliminar este examen.');
+        if (exams.length <= 1) return alert('Debe existir al menos un examen guardado.');
+        if (!confirm(`¿Eliminar "${formatExamTitleWithGroup(curr)}" y su clave?`)) return;
+        const deletedId = activeExamId;
+        deletedItems.exams[deletedId] = Date.now();
+        saveDeletedItems();
+        exams = exams.filter(e => e.id !== deletedId);
+        activeExamId = exams[0].id;
+        saveExams();
+        logAuditEvent('EXAMEN ELIMINADO', `Se eliminó el examen "${curr.title}"`);
+        renderExamSelector();
+        loadActiveExamToUI();
+      });
+
+      document.getElementById('examTitle').addEventListener('input', (e) => { const ex = getActiveExam(); if (!ex.locked) { ex.title = e.target.value; saveExams(); renderExamSelector(); renderLetterSheet(); } });
+      document.getElementById('examGroup').addEventListener('input', (e) => { const ex = getActiveExam(); if (!ex.locked) { ex.group = e.target.value; saveExams(); renderExamSelector(); renderLetterSheet(); } });
+      document.getElementById('examPeriod').addEventListener('input', (e) => { const ex = getActiveExam(); if (!ex.locked) { ex.period = e.target.value; saveExams(); renderExamSelector(); renderLetterSheet(); } });
+      document.getElementById('examTrimester').addEventListener('change', (e) => { const ex = getActiveExam(); if (!ex.locked) { ex.trimester = e.target.value; saveExams(); renderExamSelector(); renderLetterSheet(); } });
+      document.getElementById('examSemester').addEventListener('change', (e) => { const ex = getActiveExam(); if (!ex.locked) { ex.semester = e.target.value; saveExams(); renderExamSelector(); renderLetterSheet(); } });
+
+      document.getElementById('questionCount').addEventListener('change', (e) => setExamQuestionCount(e.target.value));
+      document.getElementById('questionRange').addEventListener('input', (e) => setExamQuestionCount(e.target.value));
+      document.getElementById('btnDecQuestions').addEventListener('click', () => setExamQuestionCount(getActiveExam().count - 5));
+      document.getElementById('btnIncQuestions').addEventListener('click', () => setExamQuestionCount(getActiveExam().count + 5));
+      document.querySelectorAll('.chip-btn').forEach(btn => btn.addEventListener('click', () => setExamQuestionCount(btn.dataset.q)));
+
+      document.getElementById('sheetLayout').addEventListener('change', (e) => {
+        const ex = getActiveExam();
+        if (!ex.locked) { ex.layout = e.target.value; saveExams(); renderLetterSheet(); updateScannerGuideShape(); }
+      });
+
+      document.getElementById('quickKeyInput').addEventListener('input', (e) => {
+        const ex = getActiveExam();
+        if (ex.locked) return;
+        const clean = e.target.value.toUpperCase().replace(/[^ABCD]/g, '');
+        e.target.value = clean;
+        for (let i = 0; i < clean.length && i < ex.count; i++) ex.key[i] = clean[i];
+        saveExams();
+        renderAnswerKeyGrid();
+      });
+
+      document.getElementById('btnPrintSheet').addEventListener('click', printLetterSheetClean);
+
+      document.getElementById('btnExportExams').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(exams, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'claves_examenes_omr.json'; a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('importExamsInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (!Array.isArray(imported) || imported.length === 0) return alert('Archivo JSON inválido.');
+            exams = imported.map(item => {
+              const normCount = normalizeStep5Count(item.count || 20);
+              const k = Array.isArray(item.key) ? item.key.slice(0, normCount) : [];
+              while (k.length < normCount) k.push('A');
+              return { id: item.id || ('ex_' + Date.now()), title: String(item.title || 'Examen'), group: String(item.group || ''), period: String(item.period || ''), trimester: String(item.trimester || ''), semester: String(item.semester || ''), count: normCount, layout: item.layout || 'auto', locked: true, key: k };
+            });
+            activeExamId = exams[0].id;
+            saveExams();
+            logAuditEvent('EXÁMENES IMPORTADOS', `Se importaron ${exams.length} examen(es) desde JSON`);
+            renderExamSelector();
+            loadActiveExamToUI();
+          } catch (err) { alert('Error JSON: ' + err.message); }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+    }
+
+    function initKeyCountDropdown() {
+      const sel = document.getElementById('keyDetectedCountSelect');
+      if (!sel || sel.options.length > 0) return;
+      for (let i = 5; i <= 100; i += 5) {
+        const opt = document.createElement('option');
+        opt.value = i; opt.textContent = `${i} reactivos`; sel.appendChild(opt);
+      }
+    }
+
+    function updateKeyScannerGuideShape() {
+      const guideFrame = document.getElementById('keyGuideFrame');
+      if (!guideFrame) return;
+      const layout = getEffectiveLayout(getActiveExam());
+      guideFrame.classList.remove('shape-landscape', 'shape-wide', 'shape-portrait');
+      if (layout === 8) guideFrame.classList.add('shape-wide');
+      else if (layout === 6 || layout === 4) guideFrame.classList.add('shape-landscape');
+      else guideFrame.classList.add('shape-portrait');
+    }
+
+    function detectQuestionCountOnSheet(canvas, quadPts) {
+      const w = canvas.width, h = canvas.height;
+      const imgData = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+      const [tl, tr, br, bl] = quadPts;
+      const sampleLum = (u, v) => {
+        const topX = tl.x + (tr.x - tl.x) * u, topY = tl.y + (tr.y - tl.y) * u;
+        const botX = bl.x + (br.x - bl.x) * u, botY = bl.y + (br.y - bl.y) * u;
+        const px = Math.round(topX + (botX - topX) * v), py = Math.round(topY + (botY - topY) * v);
+        if (px < 1 || py < 1 || px >= w - 1 || py >= h - 1) return 255;
+        let sum = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const idx = ((py + dy) * w + (px + dx)) * 4;
+          sum += 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+        }
+        return sum / 9;
+      };
+      const ex = getActiveExam();
+      let bestCount = normalizeStep5Count(ex.count), bestScore = -9999;
+      for (let candCount = 5; candCount <= 100; candCount += 5) {
+        const lay = (ex.layout && ex.layout !== 'auto') ? parseInt(ex.layout, 10) : (candCount <= 10 ? 6 : candCount <= 15 ? 4 : candCount <= 25 ? 2 : 1);
+        const geom = getOMRTicketGeometry(candCount, lay);
+        let hitRows = 0;
+        geom.questions.forEach(item => {
+          const uStart = item.optUs[0] - 0.025, uEnd = item.optUs[3] + 0.025;
+          let minL = 255, maxL = 0;
+          for (let s = 0; s <= 24; s++) {
+            const lum = sampleLum(uStart + (s / 24) * (uEnd - uStart), item.v);
+            if (lum < minL) minL = lum;
+            if (lum > maxL) maxL = lum;
+          }
+          if (maxL - minL > 25) hitRows++;
+        });
+        const ratio = hitRows / candCount;
+        const score = ratio + (candCount === ex.count ? 0.06 : 0);
+        if (score > bestScore && ratio >= 0.62) { bestScore = score; bestCount = candCount; }
+      }
+      return bestCount;
+    }
+
+    function handleTeacherKeyImageFile(file) {
+      if (!file) return;
+      if (getActiveExam().locked) return alert('Desactiva el candado (OFF) antes de cargar una clave.');
+      stopKeyCamera(); initKeyCountDropdown();
+      document.getElementById('keyScannerModal').classList.add('open');
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1500;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) { const r = Math.min(maxDim / w, maxDim / h); w = Math.round(w * r); h = Math.round(h * r); }
+        keySourceCanvas.width = w; keySourceCanvas.height = h;
+        keySourceCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(img.src);
+        processTeacherKeyFromSourceCanvas(true);
+      };
+      img.src = URL.createObjectURL(file);
+    }
+
+    function bindKeyScannerModal() {
+      const modal = document.getElementById('keyScannerModal');
+      const video = document.getElementById('keyCamVideo');
+      const placeholder = document.getElementById('keyCamPlaceholder');
+      const previewCanvas = document.getElementById('keyPreviewCanvas');
+      initKeyCountDropdown();
+
+      document.getElementById('btnOpenKeyScanner').addEventListener('click', () => {
+        const ex = getActiveExam();
+        if (ex.locked) return alert('Desactiva el candado (OFF) primero.');
+        pendingTeacherKey = null;
+        detectedTeacherQuestionCount = normalizeStep5Count(ex.count);
+        document.getElementById('keyDetectedCountSelect').value = detectedTeacherQuestionCount;
+        document.getElementById('keyScanResultBox').style.display = 'none';
+        document.getElementById('keyScanStatus').style.display = 'none';
+        document.getElementById('keyCornerAdjustBar').style.display = 'none';
+        document.getElementById('keyAutoCaptureSwitch').checked = false;
+        previewCanvas.style.display = 'none'; placeholder.style.display = 'block';
+        updateKeyScannerGuideShape();
+        modal.classList.add('open');
+      });
+
+      document.getElementById('directUploadTeacherKeyInput').addEventListener('change', (e) => { handleTeacherKeyImageFile(e.target.files[0]); e.target.value = ''; });
+      document.getElementById('btnCloseKeyModal').addEventListener('click', () => { stopKeyCamera(); modal.classList.remove('open'); });
+
+      document.getElementById('btnStartKeyCam').addEventListener('click', async () => {
+        try {
+          stopKeyCamera();
+          keyCamStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1200 } } });
+          video.srcObject = keyCamStream;
+          await new Promise(res => { video.onloadedmetadata = () => video.play().then(res).catch(res); });
+          placeholder.style.display = 'none'; previewCanvas.style.display = 'none';
+          video.style.display = 'block';
+          updateKeyScannerGuideShape();
+          document.getElementById('keyCameraGuide').classList.add('active');
+          document.getElementById('keyLiveOverlayCanvas').style.display = 'block';
+          document.getElementById('btnStartKeyCam').style.display = 'none';
+          document.getElementById('btnCaptureKeyCam').style.display = 'inline-flex';
+          document.getElementById('btnStopKeyCam').style.display = 'inline-flex';
+          startKeyContinuousDetection();
+        } catch (err) { setKeyScanStatus('Error cámara: ' + err.message, 'error'); }
+      });
+
+      document.getElementById('btnStopKeyCam').addEventListener('click', () => { stopKeyCamera(); if (previewCanvas.style.display === 'none') placeholder.style.display = 'block'; });
+      document.getElementById('btnCaptureKeyCam').addEventListener('click', () => {
+        if (!video.videoWidth) return;
+        keySourceCanvas.width = video.videoWidth; keySourceCanvas.height = video.videoHeight;
+        keySourceCanvas.getContext('2d').drawImage(video, 0, 0);
+        stopKeyCamera();
+        processTeacherKeyFromSourceCanvas(true);
+      });
+      document.getElementById('uploadKeySheetInput').addEventListener('change', (e) => { handleTeacherKeyImageFile(e.target.files[0]); e.target.value = ''; });
+      document.getElementById('keyDetectedCountSelect').addEventListener('change', (e) => { detectedTeacherQuestionCount = normalizeStep5Count(e.target.value); evaluateTeacherKeyFromCorners(); });
+      document.getElementById('btnReprocessKey').addEventListener('click', () => evaluateTeacherKeyFromCorners());
+      document.getElementById('btnApplyScannedKey').addEventListener('click', () => {
+        const ex = getActiveExam();
+        if (ex.locked || !Array.isArray(pendingTeacherKey)) return;
+        ex.count = normalizeStep5Count(detectedTeacherQuestionCount);
+        const newKey = [];
+        for (let i = 0; i < ex.count; i++) newKey.push(pendingTeacherKey[i] || ex.key[i] || 'A');
+        ex.key = newKey;
+        saveExams();
+        logAuditEvent('CLAVE ESCANEADA', `Clave actualizada por escaneo en "${ex.title}" (${ex.count} reactivos)`);
+        loadActiveExamToUI();
+        renderExamSelector();
+        stopKeyCamera();
+        modal.classList.remove('open');
+      });
+      setupKeyCornerDragging(previewCanvas);
+    }
+
+    function startKeyContinuousDetection() {
+      if (keyContinuousTimer) clearInterval(keyContinuousTimer);
+      const video = document.getElementById('keyCamVideo');
+      const probeCanvas = document.createElement('canvas');
+      let stableFrames = 0;
+      keyContinuousTimer = setInterval(() => {
+        if (!keyCamStream || !video.videoWidth) return;
+        const pw = 640, ph = Math.round((video.videoHeight / video.videoWidth) * pw);
+        probeCanvas.width = pw; probeCanvas.height = ph;
+        probeCanvas.getContext('2d').drawImage(video, 0, 0, pw, ph);
+        const det = detectFiducialCorners(probeCanvas, false);
+        const autoCap = document.getElementById('keyAutoCaptureSwitch').checked;
+        if (det.isValidSheet) {
+          stableFrames++;
+          document.getElementById('keyGuideFrame').classList.add('locked-on');
+          if (autoCap && stableFrames >= 2) {
+            keySourceCanvas.width = video.videoWidth; keySourceCanvas.height = video.videoHeight;
+            keySourceCanvas.getContext('2d').drawImage(video, 0, 0);
+            stopKeyCamera();
+            processTeacherKeyFromSourceCanvas(true);
+          }
+        } else {
+          stableFrames = 0;
+          document.getElementById('keyGuideFrame').classList.remove('locked-on');
+        }
+      }, 300);
+    }
+
+    function stopKeyCamera() {
+      if (keyContinuousTimer) { clearInterval(keyContinuousTimer); keyContinuousTimer = null; }
+      const video = document.getElementById('keyCamVideo');
+      if (keyCamStream) { keyCamStream.getTracks().forEach(t => t.stop()); keyCamStream = null; }
+      if (video) { video.srcObject = null; video.style.display = 'none'; }
+      document.getElementById('keyCameraGuide').classList.remove('active');
+      document.getElementById('keyLiveOverlayCanvas').style.display = 'none';
+      document.getElementById('btnStartKeyCam').style.display = 'inline-flex';
+      document.getElementById('btnCaptureKeyCam').style.display = 'none';
+      document.getElementById('btnStopKeyCam').style.display = 'none';
+    }
+
+    function setKeyScanStatus(msg, type) {
+      const el = document.getElementById('keyScanStatus');
+      el.textContent = msg; el.className = 'status-msg ' + (type || 'info');
+    }
+
+    function processTeacherKeyFromSourceCanvas(autoDetectCount = true) {
+      const det = detectFiducialCorners(keySourceCanvas, false);
+      keyCorners = det.points;
+      document.getElementById('keyCamPlaceholder').style.display = 'none';
+      document.getElementById('keyPreviewCanvas').style.display = 'block';
+      document.getElementById('keyCornerAdjustBar').style.display = 'flex';
+      if (autoDetectCount && det.isValidSheet) {
+        detectedTeacherQuestionCount = detectQuestionCountOnSheet(keySourceCanvas, keyCorners);
+        document.getElementById('keyDetectedCountSelect').value = detectedTeacherQuestionCount;
+      }
+      evaluateTeacherKeyFromCorners(!det.isValidSheet ? det.rejectReason : '');
+    }
+
+    function evaluateTeacherKeyFromCorners(initialWarning = '') {
+      const ex = getActiveExam();
+      const qCount = normalizeStep5Count(detectedTeacherQuestionCount);
+      const layout = (ex.layout && ex.layout !== 'auto') ? parseInt(ex.layout, 10) : (qCount <= 10 ? 6 : qCount <= 15 ? 4 : qCount <= 25 ? 2 : 1);
+      const geom = getOMRTicketGeometry(qCount, layout);
+      const previewCanvas = document.getElementById('keyPreviewCanvas');
+      const w = keySourceCanvas.width, h = keySourceCanvas.height;
+      previewCanvas.width = w; previewCanvas.height = h;
+      const pCtx = previewCanvas.getContext('2d');
+      pCtx.drawImage(keySourceCanvas, 0, 0);
+
+      const [tl, tr, br, bl] = keyCorners;
+      const mapPt = (u, v) => {
+        const topX = tl.x + (tr.x - tl.x) * u, topY = tl.y + (tr.y - tl.y) * u;
+        const botX = bl.x + (br.x - bl.x) * u, botY = bl.y + (br.y - bl.y) * u;
+        return { x: topX + (botX - topX) * v, y: topY + (botY - topY) * v };
+      };
+      const imgData = keySourceCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+      const sampleRadius = Math.max(3, Math.round(Math.min(w, h) * 0.01));
+      const detectedAnswers = [];
+      let detectedCount = 0;
+
+      geom.questions.forEach(item => {
+        const darknessScores = item.optUs.map(u => {
+          const pt = mapPt(u, item.v);
+          return measureBubbleDarkness(imgData, w, h, Math.round(pt.x), Math.round(pt.y), sampleRadius);
+        });
+        const sorted = [...darknessScores].sort((a, b) => b - a);
+        const maxDark = sorted[0], avgOthers = (darknessScores.reduce((a, b) => a + b, 0) - maxDark) / 3;
+        let chosen = null;
+        if (maxDark - avgOthers > 18 && maxDark > 56) {
+          chosen = OPTIONS[darknessScores.indexOf(maxDark)];
+          detectedCount++;
+        }
+        detectedAnswers.push(chosen);
+        item.optUs.forEach((u, idx) => {
+          const pt = mapPt(u, item.v);
+          pCtx.beginPath(); pCtx.arc(pt.x, pt.y, sampleRadius * 1.3, 0, Math.PI * 2);
+          pCtx.lineWidth = 2.5;
+          pCtx.strokeStyle = OPTIONS[idx] === chosen ? '#16a34a' : 'rgba(148,163,184,0.5)';
+          pCtx.stroke();
+        });
+      });
+
+      pendingTeacherKey = detectedAnswers;
+      const badgesBox = document.getElementById('keyScanDetectedBadges');
+      badgesBox.innerHTML = '';
+      pendingTeacherKey.forEach((ans, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = 'border:1px solid rgba(0,0,0,0.12); padding:3px 8px; border-radius:6px; font-size:0.75rem; font-weight:700; cursor:pointer; background:#dcfce7; color:#15803d;';
+        btn.textContent = `${idx + 1}:${ans || '—'}`;
+        btn.onclick = () => { pendingTeacherKey[idx] = OPTIONS[(OPTIONS.indexOf(pendingTeacherKey[idx]) + 1) % 4]; btn.textContent = `${idx + 1}:${pendingTeacherKey[idx]}`; };
+        badgesBox.appendChild(btn);
+      });
+
+      document.getElementById('keyScanSummaryText').textContent = `Detectadas ${detectedCount} de ${qCount} respuestas:`;
+      document.getElementById('keyScanResultBox').style.display = 'block';
+      setKeyScanStatus(initialWarning ? `⚠️ ${initialWarning}` : `✅ ${detectedCount}/${qCount} respuestas leídas.`, initialWarning ? 'error' : 'success');
+    }
+
+    function setupKeyCornerDragging(canvas) {
+      const getCoords = (evt) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) };
+      };
+      canvas.addEventListener('mousedown', (e) => {
+        const pos = getCoords(e);
+        keyDraggingCornerIdx = keyCorners.findIndex(pt => Math.hypot(pt.x - pos.x, pt.y - pos.y) < 48);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (keyDraggingCornerIdx === -1) return;
+        keyCorners[keyDraggingCornerIdx] = getCoords(e);
+        evaluateTeacherKeyFromCorners();
+      });
+      window.addEventListener('mouseup', () => { keyDraggingCornerIdx = -1; });
+    }
+
+    function renderExamSelector(syncActiveToFilter = false) {
+      const sel = document.getElementById('examSelector');
+      const feedbackEl = document.getElementById('examSearchFeedback');
+      sel.innerHTML = '';
+      const matchingExams = exams.filter(ex => examMatchesFilters(ex, examSearchQuery, gestorFilterPeriod, gestorFilterTrimester, gestorFilterSemester));
+      if (matchingExams.length === 0) {
+        if (feedbackEl) feedbackEl.textContent = 'Sin coincidencias.';
+      } else {
+        if (feedbackEl) feedbackEl.textContent = `Exámenes disponibles: ${matchingExams.length}.`;
+        if (syncActiveToFilter && !matchingExams.some(ex => ex.id === activeExamId)) activeExamId = matchingExams[0].id;
+        matchingExams.forEach(ex => {
+          const opt = document.createElement('option');
+          opt.value = ex.id;
+          opt.textContent = `${ex.locked ? '🔒 ' : ''}${formatExamTitleWithGroup(ex)} — ${ex.count} reactivos`;
+          if (ex.id === activeExamId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+
+      const filterSel = document.getElementById('filterExamResults');
+      const prevVal = filterSel.value;
+      filterSel.innerHTML = '<option value="ALL">Todos los exámenes</option>';
+      exams.forEach(ex => {
+        const opt = document.createElement('option');
+        opt.value = ex.id; opt.textContent = formatExamTitleWithGroup(ex); filterSel.appendChild(opt);
+      });
+      filterSel.value = [...filterSel.options].some(o => o.value === prevVal) ? prevVal : 'ALL';
+    }
+
+    function loadActiveExamToUI() {
+      const ex = getActiveExam();
+      ex.count = normalizeStep5Count(ex.count);
+      document.getElementById('examTitle').value = ex.title;
+      document.getElementById('examGroup').value = ex.group || '';
+      document.getElementById('examPeriod').value = ex.period || '';
+      document.getElementById('examTrimester').value = ex.trimester || '';
+      document.getElementById('examSemester').value = ex.semester || '';
+      document.getElementById('questionCount').value = ex.count;
+      document.getElementById('questionRange').value = ex.count;
+      document.getElementById('sheetLayout').value = ex.layout || 'auto';
+      document.getElementById('quickKeyInput').maxLength = ex.count;
+      document.getElementById('quickKeyInput').value = ex.key.join('');
+      document.getElementById('examLockSwitch').checked = Boolean(ex.locked);
+      syncScannerSelectors();
+      updateScannerGuideShape();
+      renderAnswerKeyGrid();
+      applyExamLockState(Boolean(ex.locked));
+      renderLetterSheet();
+    }
+
+    function getActiveCaptureGroup() {
+      const grpSel = document.getElementById('scannerTargetGroupSelect');
+      const inputGrp = document.getElementById('studentGroupInput');
+      const ex = getActiveExam();
+      if (grpSel && grpSel.value) return grpSel.value.trim().toUpperCase();
+      if (ex && ex.group) return ex.group.trim().toUpperCase();
+      if (inputGrp && inputGrp.value.trim()) return inputGrp.value.trim().toUpperCase();
+      return 'SIN GRUPO';
+    }
+
+    function syncScannerSelectors(keepSelectedGroup = false, autoSelectFirstMatch = false) {
+      const ex = getActiveExam();
+      const lay = getEffectiveLayout(ex);
+      const badge = document.getElementById('activeExamBadge');
+      if (badge) badge.textContent = `${formatExamTitleWithGroup(ex)} (${ex.count} react. • ${lay}/hoja)`;
+
+      const exSel = document.getElementById('scannerExamSelect');
+      if (exSel) {
+        const filteredScannerExams = exams.filter(item => examMatchesFilters(item, scannerExamSearchQuery, scannerFilterPeriod, scannerFilterTrimester, scannerFilterSemester));
+        exSel.innerHTML = '';
+        if (filteredScannerExams.length > 0) {
+          if (autoSelectFirstMatch && !filteredScannerExams.some(item => item.id === ex.id)) {
+            activeExamId = filteredScannerExams[0].id;
+            loadActiveExamToUI();
+            return;
+          }
+          filteredScannerExams.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = `${formatExamTitleWithGroup(item)} (${item.count} reactivos)`;
+            if (item.id === activeExamId) opt.selected = true;
+            exSel.appendChild(opt);
+          });
+        }
+      }
+
+      const grpSel = document.getElementById('scannerTargetGroupSelect');
+      if (grpSel) {
+        const prevGrp = keepSelectedGroup ? grpSel.value : '';
+        const groupsSet = new Set();
+        if (ex.group && ex.group.trim()) groupsSet.add(ex.group.trim().toUpperCase());
+        students.forEach(s => { if (s.group && s.group.trim() && s.group.toUpperCase() !== 'SIN GRUPO') groupsSet.add(s.group.trim().toUpperCase()); });
+        exams.forEach(e => { if (e.group && e.group.trim()) groupsSet.add(e.group.trim().toUpperCase()); });
+        if (groupsSet.size === 0) groupsSet.add('1A');
+
+        grpSel.innerHTML = '';
+        Array.from(groupsSet).sort().forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g; opt.textContent = `Grupo ${g}`; grpSel.appendChild(opt);
+        });
+        grpSel.value = (prevGrp && [...grpSel.options].some(o => o.value === prevGrp)) ? prevGrp : grpSel.options[0].value;
+      }
+    }
+
+    function updateScannerGuideShape() {
+      const guideFrame = document.getElementById('guideFrame');
+      if (!guideFrame) return;
+      const layout = getEffectiveLayout(getActiveExam());
+      guideFrame.classList.remove('shape-landscape', 'shape-wide', 'shape-portrait');
+      if (layout === 8) guideFrame.classList.add('shape-wide');
+      else if (layout === 6 || layout === 4) guideFrame.classList.add('shape-landscape');
+      else guideFrame.classList.add('shape-portrait');
+    }
+
+    function renderAnswerKeyGrid() {
+      const ex = getActiveExam();
+      const grid = document.getElementById('answerKeyGrid');
+      grid.innerHTML = '';
+      let definedCount = 0;
+      for (let i = 0; i < ex.count; i++) {
+        if (ex.key[i]) definedCount++;
+        const row = document.createElement('div');
+        row.className = 'key-item';
+        row.innerHTML = `<span class="key-num">${i + 1}.</span>`;
+        const optsWrap = document.createElement('div');
+        optsWrap.className = 'key-opts';
+        OPTIONS.forEach(letter => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'opt-btn' + (ex.key[i] === letter ? ' selected' : '');
+          btn.textContent = letter;
+          btn.disabled = Boolean(ex.locked);
+          btn.onclick = () => {
+            if (ex.locked) return;
+            ex.key[i] = letter;
+            saveExams();
+            document.getElementById('quickKeyInput').value = ex.key.join('');
+            renderAnswerKeyGrid();
+          };
+          optsWrap.appendChild(btn);
+        });
+        row.appendChild(optsWrap);
+        grid.appendChild(row);
+      }
+      document.getElementById('keyProgress').textContent = `${definedCount}/${ex.count} definidas`;
+    }
+
+    function getGridGeometry(count, layout) {
+      let cols = 1;
+      if (count > 75) cols = 4;
+      else if (count > 45) cols = 3;
+      else if (layout === 1) cols = count > 20 ? 2 : 1;
+      else if (layout === 2) cols = count > 14 ? 2 : 1;
+      else if (layout === 4) cols = count > 8 ? 2 : 1;
+      else cols = count > 6 ? 2 : 1;
+      return { cols, rows: Math.ceil(count / cols) };
+    }
+
+    function getOMRTicketGeometry(count, layout) {
+      const { cols, rows } = getGridGeometry(count, layout);
+      const syncBits = [1, 0, 1, 1, 0, 1];
+      const syncV = 0.056;
+      const syncUs = [-0.095, -0.057, -0.019, 0.019, 0.057, 0.095].map(du => 0.50 + du);
+      const areaTop = 0.258, areaBottom = 0.922;
+      const areaLeft = cols >= 3 ? 0.045 : 0.06, areaRight = cols >= 3 ? 0.955 : 0.94;
+      const colWidth = (areaRight - areaLeft) / cols, rowHeight = (areaBottom - areaTop) / rows;
+      const relQNum = cols === 1 ? 0.26 : (cols === 2 ? 0.16 : 0.17);
+      const relOpts = cols === 1 ? [0.36, 0.49, 0.62, 0.75] : [0.30, 0.49, 0.68, 0.87];
+      const questions = [];
+      for (let q = 0; q < count; q++) {
+        const c = Math.floor(q / rows), r = q % rows;
+        const v = areaTop + (r + 0.5) * rowHeight;
+        const colStartU = areaLeft + c * colWidth;
+        questions.push({
+          qIndex: q, qNumber: q + 1, col: c, row: r, v,
+          qNumU: colStartU + relQNum * colWidth,
+          optUs: relOpts.map(rel => colStartU + rel * colWidth),
+          guideStartU: colStartU + (cols === 1 ? 0.18 : 0.03) * colWidth,
+          guideEndU: colStartU + (cols === 1 ? 0.82 : 0.96) * colWidth
+        });
+      }
+      return { cols, rows, syncBits, syncV, syncUs, areaTop, areaBottom, areaLeft, areaRight, questions };
+    }
+
+    function normToTicketPct(u, v) {
+      return { leftPct: (5 + u * 90).toFixed(3), topPct: (4.2 + v * 91.6).toFixed(3) };
+    }
+
+    function renderLetterSheet() {
+      const ex = getActiveExam();
+      const layout = getEffectiveLayout(ex);
+      const sheet = document.getElementById('letterSheet');
+      sheet.className = `letter-sheet layout-${layout}`;
+      sheet.innerHTML = '';
+      const geom = getOMRTicketGeometry(ex.count, layout);
+      const subParts = [];
+      const acadStr = formatAcademicTags(ex);
+      if (acadStr) subParts.push(escapeHtml(acadStr));
+      if (ex.group && ex.group.trim()) subParts.push('Grupo: ' + escapeHtml(ex.group.trim()));
+      subParts.push(`Hoja de Respuestas (${ex.count} reactivos)`);
+
+      for (let t = 0; t < layout; t++) {
+        const ticket = document.createElement('div');
+        ticket.className = `omr-ticket cols-${geom.cols}`;
+        let innerHtml = `
+          <div class="fiducial tl"></div><div class="fiducial tr"></div>
+          <div class="fiducial bl"></div><div class="fiducial br"></div>
+          <div class="ticket-header-abs">
+            <div class="ticket-title">${escapeHtml(ex.title)}</div>
+            <div class="ticket-sub">${subParts.join(' • ')}</div>
+          </div>`;
+        geom.syncBits.forEach((bit, bIdx) => {
+          const pos = normToTicketPct(geom.syncUs[bIdx], geom.syncV);
+          innerHtml += `<span class="sync-bit-abs ${bit === 1 ? 'b1' : 'b0'}" style="left:${pos.leftPct}%; top:${pos.topPct}%;"></span>`;
+        });
+        innerHtml += `
+          <div class="student-labels-abs">
+            <span class="field-outer-label">Nombre del Alumno (Mayúsculas)</span>
+            <span class="field-outer-label">Grupo (ej. 2A)</span>
+          </div>
+          <div class="student-fields-abs"><div class="name-box"></div><div class="name-box"></div></div>`;
+        geom.questions.forEach(item => {
+          const gStart = normToTicketPct(item.guideStartU, item.v), gEnd = normToTicketPct(item.guideEndU, item.v);
+          const gWidth = (parseFloat(gEnd.leftPct) - parseFloat(gStart.leftPct)).toFixed(3);
+          innerHtml += `<div class="omr-row-guide-abs" style="left:${gStart.leftPct}%; top:${gStart.topPct}%; width:${gWidth}%;"></div>`;
+          const numPos = normToTicketPct(item.qNumU, item.v);
+          innerHtml += `<span class="omr-qnum-abs" style="left:${numPos.leftPct}%; top:${numPos.topPct}%;">${item.qNumber}</span>`;
+          OPTIONS.forEach((opt, optIdx) => {
+            const bPos = normToTicketPct(item.optUs[optIdx], item.v);
+            innerHtml += `<div class="omr-bubble-abs" style="left:${bPos.leftPct}%; top:${bPos.topPct}%;">${opt}</div>`;
+          });
+        });
+        innerHtml += `<div class="ticket-footer-abs">Rellena completamente el círculo • No manches las 4 marcas de las esquinas<span class="credit-line">Calificador OMR Pro, Creado por Prof. Ing. Ismael Rangel Rodríguez</span></div>`;
+        ticket.innerHTML = innerHtml;
+        sheet.appendChild(ticket);
+      }
+      requestAnimationFrame(updateSheetPreviewScale);
+    }
+
+    function updateSheetPreviewScale() {
+      const viewport = document.getElementById('letterScaleViewport');
+      const scaleBox = document.getElementById('letterScaleBox');
+      const sheet = document.getElementById('letterSheet');
+      if (!viewport || !scaleBox || !sheet) return;
+      const availWidth = viewport.clientWidth - 28;
+      const sheetWidthPx = sheet.offsetWidth || 816, sheetHeightPx = sheet.offsetHeight || 1056;
+      if (availWidth <= 0) return;
+      const scale = Math.min(1, availWidth / sheetWidthPx);
+      sheet.style.transform = `scale(${scale})`;
+      scaleBox.style.width = `${Math.round(sheetWidthPx * scale)}px`;
+      scaleBox.style.height = `${Math.round(sheetHeightPx * scale)}px`;
+    }
+
+    function printLetterSheetClean() { window.print(); }
+
+    function normalizeForMatch(str) {
+      return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function levenshteinDistance(a, b) {
+      if (a === b) return 0;
+      const m = a.length, n = b.length;
+      if (!m) return n; if (!n) return m;
+      const dp = Array.from({ length: n + 1 }, (_, j) => j);
+      for (let i = 1; i <= m; i++) {
+        let prev = dp[0]; dp[0] = i;
+        for (let j = 1; j <= n; j++) {
+          const temp = dp[j];
+          dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+          prev = temp;
+        }
+      }
+      return dp[n];
+    }
+
+    function stringSimilarity(a, b) {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      return Math.max(0, 1 - levenshteinDistance(a, b) / Math.max(a.length, b.length));
+    }
+
+    function computeStudentMatchScore(ocrNameRaw, ocrGroupRaw, student) {
+      const normOcr = normalizeForMatch(ocrNameRaw), normStu = normalizeForMatch(student.name);
+      if (!normOcr || !normStu) return 0;
+      return stringSimilarity(normOcr, normStu);
+    }
+
+    function refreshMatchedStudentDropdown(ocrName, ocrGroup, preserveManualSelection = false) {
+      const sel = document.getElementById('matchedStudentSelect');
+      if (!sel) return;
+      const targetGrp = getActiveCaptureGroup();
+      const normSearchFilter = normalizeForMatch(scannerStudentSearchQuery);
+      sel.innerHTML = `<option value="">-- No vinculado (capturar en Grupo ${escapeHtml(targetGrp)}) --</option>`;
+      const scored = students
+        .filter(st => !normSearchFilter || normalizeForMatch(`${st.name} ${st.group || ''}`).includes(normSearchFilter))
+        .map(st => ({ student: st, score: computeStudentMatchScore(ocrName, ocrGroup, st) }))
+        .sort((a, b) => b.score - a.score);
+
+      scored.forEach(({ student, score }) => {
+        const opt = document.createElement('option');
+        opt.value = student.id;
+        opt.textContent = `${student.name} (${student.group || 'Sin Grupo'})`;
+        sel.appendChild(opt);
+      });
+
+      if (scored[0] && scored[0].score >= 0.6) {
+        sel.value = scored[0].student.id;
+        currentMatchedStudentId = scored[0].student.id;
+      }
+    }
+
+    function formatProperName(raw) {
+      return String(raw || '').trim().replace(/\s+/g, ' ').toLowerCase().split(' ')
+        .map(w => ['de', 'del', 'la', 'las', 'los', 'y'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    }
+
+    function addOrUpdateStudentRecord(nameRaw, groupRaw) {
+      const cleanName = formatProperName(nameRaw);
+      const cleanGroup = String(groupRaw || '').trim().toUpperCase() || 'Sin Grupo';
+      if (!cleanName || cleanName.length < 2) return null;
+      const existing = students.find(s => normalizeForMatch(s.name) === normalizeForMatch(cleanName) && normalizeForMatch(s.group) === normalizeForMatch(cleanGroup));
+      if (existing) {
+        existing.name = cleanName; existing.group = cleanGroup; existing._updatedAt = Date.now();
+        return { record: existing, created: false };
+      }
+      const newRec = { id: 'stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name: cleanName, group: cleanGroup, _updatedAt: Date.now() };
+      students.push(newRec);
+      return { record: newRec, created: true };
+    }
+
+    function parseAndImportStudentLines(rawText, fallbackGroup) {
+      const lines = String(rawText || '').split(/\r?\n/);
+      let addedCount = 0;
+      const defGroup = String(fallbackGroup || '').trim().toUpperCase();
+      lines.forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        const parts = trimmed.split(/[\t,;]+/).map(p => p.trim()).filter(Boolean);
+        const res = addOrUpdateStudentRecord(parts[0], parts[1] || defGroup);
+        if (res && res.created) addedCount++;
+      });
+      saveStudents();
+      renderStudentsTable();
+      syncScannerSelectors(true);
+      return { addedCount };
+    }
+
+    function bindStudentsControls() {
+      document.getElementById('btnAddSingleStudent').addEventListener('click', () => {
+        const nameInp = document.getElementById('singleStudentName');
+        const grpInp = document.getElementById('singleStudentGroup');
+        const res = addOrUpdateStudentRecord(nameInp.value, grpInp.value || getActiveExam().group || 'Sin Grupo');
+        if (res) {
+          saveStudents();
+          logAuditEvent('ALUMNO REGISTRADO', `Se registró al alumno "${res.record.name}" en grupo ${res.record.group}`);
+          renderStudentsTable();
+          nameInp.value = '';
+        }
+      });
+
+      document.getElementById('btnBulkImportStudents').addEventListener('click', () => {
+        const text = document.getElementById('bulkStudentsTextarea').value;
+        const defGrp = document.getElementById('bulkDefaultGroup').value || getActiveExam().group || '';
+        const { addedCount } = parseAndImportStudentLines(text, defGrp);
+        document.getElementById('bulkStudentsTextarea').value = '';
+        logAuditEvent('CARGA MASIVA ALUMNOS', `Se agregaron ${addedCount} alumno(s) al padrón`);
+      });
+
+      document.getElementById('btnLoadSampleStudents').addEventListener('click', () => {
+        const g = (getActiveExam().group || '2A').toUpperCase();
+        document.getElementById('bulkStudentsTextarea').value = `Sofía Martínez Hernández, ${g}\nCarlos Eduardo Ramírez, ${g}\nMaría Fernanda López, ${g}`;
+      });
+
+      document.getElementById('importStudentsCsvInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const { addedCount } = parseAndImportStudentLines(ev.target.result, document.getElementById('bulkDefaultGroup').value);
+          logAuditEvent('IMPORTACIÓN CSV ALUMNOS', `Se importaron ${addedCount} alumno(s) desde archivo`);
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnExportStudentsCsv').addEventListener('click', () => {
+        const csv = '\ufeffNombre Completo,Grupo\n' + students.map(s => `"${s.name}","${s.group}"`).join('\n');
+        v2Download('padron_alumnos.csv', csv, 'text/csv;charset=utf-8');
+      });
+
+      document.getElementById('btnClearStudents').addEventListener('click', () => {
+        if (!students.length || !confirm('¿Vaciar todo el padrón de alumnos?')) return;
+        const now = Date.now();
+        students.forEach(s => { if (s.id) deletedItems.students[s.id] = now; });
+        saveDeletedItems();
+        students = [];
+        saveStudents();
+        logAuditEvent('PADRÓN VACIADO', 'Se eliminaron todos los alumnos del padrón');
+        renderStudentsTable();
+      });
+
+      document.getElementById('searchStudentsInput').addEventListener('input', (e) => { studentsSearchQuery = e.target.value.trim().toLowerCase(); renderStudentsTable(); });
+      document.getElementById('filterStudentsGroupSelect').addEventListener('change', renderStudentsTable);
+    }
+
+    function renderStudentsTable() {
+      updateStudentsBadge();
+      const tbody = document.getElementById('studentsTableBody');
+      if (!tbody) return;
+      const filtered = students.filter(s => !studentsSearchQuery || `${s.name} ${s.group}`.toLowerCase().includes(studentsSearchQuery));
+      document.getElementById('studentsTotalPill').textContent = `${students.length} Alumno(s)`;
+      tbody.innerHTML = filtered.length ? '' : '<tr><td colspan="4" style="text-align:center; padding:1.5rem; color:var(--text-muted);">Sin alumnos.</td></tr>';
+      filtered.forEach((stu, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${idx + 1}</td><td><strong>${escapeHtml(stu.name)}</strong></td><td>${escapeHtml(stu.group)}</td><td><button type="button" class="btn btn-danger btn-sm">Quitar</button></td>`;
+        tr.querySelector('button').onclick = () => {
+          deletedItems.students[stu.id] = Date.now();
+          saveDeletedItems();
+          students = students.filter(x => x.id !== stu.id);
+          saveStudents();
+          logAuditEvent('ALUMNO ELIMINADO', `Se quitó del padrón a "${stu.name}" (${stu.group})`);
+          renderStudentsTable();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    function bindScannerControls() {
+      const video = document.getElementById('cameraVideo');
+      const reviewCanvas = document.getElementById('reviewCanvas');
+
+      document.getElementById('scannerExamSearchInput').addEventListener('input', (e) => { scannerExamSearchQuery = e.target.value.trim().toLowerCase(); syncScannerSelectors(true, true); });
+      document.getElementById('filterScannerPeriod').addEventListener('change', (e) => { scannerFilterPeriod = e.target.value; syncScannerSelectors(true, true); });
+      document.getElementById('filterScannerTrimester').addEventListener('change', (e) => { scannerFilterTrimester = e.target.value; syncScannerSelectors(true, true); });
+      document.getElementById('filterScannerSemester').addEventListener('change', (e) => { scannerFilterSemester = e.target.value; syncScannerSelectors(true, true); });
+
+      document.getElementById('btnStartCamera').addEventListener('click', async () => {
+        try {
+          stopCamera();
+          cameraStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+          video.srcObject = cameraStream;
+          await new Promise(res => { video.onloadedmetadata = () => video.play().then(res).catch(res); });
+          document.getElementById('scannerPlaceholder').style.display = 'none';
+          reviewCanvas.classList.remove('active');
+          video.classList.add('active');
+          document.getElementById('cameraGuide').classList.add('active');
+          document.getElementById('btnStartCamera').style.display = 'none';
+          document.getElementById('btnCaptureFrame').style.display = 'inline-flex';
+          document.getElementById('btnStopCamera').style.display = 'inline-flex';
+          startContinuousDetectionLoop();
+        } catch (err) { setScannerStatus('Error cámara: ' + err.message, 'error'); }
+      });
+
+      document.getElementById('btnStopCamera').addEventListener('click', () => { stopCamera(); if (hasCapturedImage) reviewCanvas.classList.add('active'); });
+      document.getElementById('btnCaptureFrame').addEventListener('click', () => captureFromLiveVideo(false));
+
+      document.getElementById('uploadSheetInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        stopCamera();
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1400;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) { const r = Math.min(maxDim / w, maxDim / h); w = Math.round(w * r); h = Math.round(h * r); }
+          capturedSourceCanvas.width = w; capturedSourceCanvas.height = h;
+          capturedSourceCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(img.src);
+          processCapturedImage(false, false);
+        };
+        img.src = URL.createObjectURL(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnSimulateScan').addEventListener('click', () => { stopCamera(); generateSimulatedSheet(); processCapturedImage(true, false); });
+      document.getElementById('btnReprocess').addEventListener('click', () => { if (hasCapturedImage) evaluateOMRFromCorners(); });
+      document.getElementById('btnRetryOCR').addEventListener('click', () => { if (hasCapturedImage) runOCROnNameAndGroup(false); });
+      document.getElementById('btnSaveResult').addEventListener('click', saveCurrentEvaluationToHistory);
+      document.getElementById('scannerExamSelect').addEventListener('change', (e) => { activeExamId = e.target.value; loadActiveExamToUI(); });
+
+      document.getElementById('btnQuickRegisterStudent').addEventListener('click', () => {
+        const rawName = document.getElementById('studentNameInput').value.trim();
+        const targetGrp = getActiveCaptureGroup();
+        const res = addOrUpdateStudentRecord(rawName, targetGrp);
+        if (res) {
+          saveStudents();
+          logAuditEvent('ALUMNO REGISTRADO', `Alta rápida de "${res.record.name}" (${targetGrp}) desde escáner`);
+          renderStudentsTable();
+          refreshMatchedStudentDropdown(res.record.name, targetGrp, false);
+        }
+      });
+
+      setupCornerDragging(reviewCanvas);
+    }
+
+    function startContinuousDetectionLoop() {
+      if (continuousTimer) clearInterval(continuousTimer);
+      const video = document.getElementById('cameraVideo');
+      const probeCanvas = document.createElement('canvas');
+      let consecutiveValid = 0;
+      continuousTimer = setInterval(() => {
+        if (!cameraStream || !video.videoWidth || isProcessingFrame) return;
+        const pw = 640, ph = Math.round((video.videoHeight / video.videoWidth) * pw);
+        probeCanvas.width = pw; probeCanvas.height = ph;
+        probeCanvas.getContext('2d').drawImage(video, 0, 0, pw, ph);
+        const detection = detectFiducialCorners(probeCanvas, false);
+        if (detection.isValidSheet) {
+          consecutiveValid++;
+          document.getElementById('guideFrame').classList.add('locked-on');
+          if (document.getElementById('autoScanSwitch').checked && consecutiveValid >= 2 && Date.now() - lastAutoScanTime > 3200) {
+            lastAutoScanTime = Date.now(); consecutiveValid = 0;
+            captureFromLiveVideo(true);
+          }
+        } else {
+          consecutiveValid = 0;
+          document.getElementById('guideFrame').classList.remove('locked-on');
+        }
+      }, 320);
+    }
+
+    async function captureFromLiveVideo(keepCameraOpen) {
+      const video = document.getElementById('cameraVideo');
+      if (!video.videoWidth) return;
+      isProcessingFrame = true;
+      try {
+        capturedSourceCanvas.width = video.videoWidth; capturedSourceCanvas.height = video.videoHeight;
+        capturedSourceCanvas.getContext('2d').drawImage(video, 0, 0);
+        if (!keepCameraOpen) stopCamera();
+        await processCapturedImage(false, keepCameraOpen);
+      } finally { isProcessingFrame = false; }
+    }
+
+    function stopCamera() {
+      if (continuousTimer) { clearInterval(continuousTimer); continuousTimer = null; }
+      const video = document.getElementById('cameraVideo');
+      if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+      video.srcObject = null; video.classList.remove('active');
+      document.getElementById('cameraGuide').classList.remove('active');
+      document.getElementById('btnStartCamera').style.display = 'inline-flex';
+      document.getElementById('btnCaptureFrame').style.display = 'none';
+      document.getElementById('btnStopCamera').style.display = 'none';
+    }
+
+    function saveCurrentEvaluationToHistory() {
+      if (!lastEvaluation) return;
+      const ex = getActiveExam();
+      const selectedStudentId = document.getElementById('matchedStudentSelect').value;
+      const linkedStudent = selectedStudentId ? students.find(s => s.id === selectedStudentId) : null;
+      const targetCaptureGroup = getActiveCaptureGroup();
+      const rawOcrName = document.getElementById('studentNameInput').value.trim();
+      const studentName = linkedStudent ? linkedStudent.name : (rawOcrName ? formatProperName(rawOcrName) : `Alumno Sin Nombre (${targetCaptureGroup})`);
+      const studentGroup = ((linkedStudent && linkedStudent.group) || document.getElementById('studentGroupInput').value.trim() || targetCaptureGroup).toUpperCase();
+      const thumbDataUrl = createCompressedThumbnail(document.getElementById('reviewCanvas'), 360, 0.55);
+      const dateStr = new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+
+      const existingIdx = linkedStudent ? results.findIndex(r => r.examId === ex.id && r.studentId === linkedStudent.id) : -1;
+      const recordPayload = {
+        id: existingIdx >= 0 ? results[existingIdx].id : ('res_' + Date.now()),
+        examId: ex.id, examTitle: ex.title, examPeriod: formatAcademicTags(ex),
+        studentId: linkedStudent ? linkedStudent.id : '', studentGroup, studentName,
+        correct: lastEvaluation.correct, total: ex.count, score: lastEvaluation.score,
+        date: dateStr, _updatedAt: Date.now(), breakdown: lastEvaluation.breakdown.map(b => ({ ...b })), thumbnail: thumbDataUrl
+      };
+
+      if (existingIdx >= 0) results[existingIdx] = recordPayload;
+      else results.unshift(recordPayload);
+
+      saveResults();
+      logAuditEvent('CALIFICACIÓN GUARDADA', `${studentName} (${studentGroup}) — Examen "${ex.title}" — Calif: ${lastEvaluation.score} (${lastEvaluation.correct}/${ex.count})`);
+      setScannerStatus(`✅ Guardado: ${studentName} (${studentGroup}) — Calif: ${lastEvaluation.score}`, 'success');
+      document.getElementById('btnSaveResult').disabled = true;
+    }
+
+    async function processCapturedImage(isSimulated, keepCameraOpen) {
+      hasCapturedImage = true;
+      document.getElementById('scannerPlaceholder').style.display = 'none';
+      const reviewCanvas = document.getElementById('reviewCanvas');
+      if (!keepCameraOpen) {
+        reviewCanvas.classList.add('active');
+        document.getElementById('cornerAdjustControls').style.display = 'flex';
+      }
+      const detection = detectFiducialCorners(capturedSourceCanvas, false);
+      corners = detection.points;
+      if (!isSimulated && !detection.isValidSheet) {
+        reviewCanvas.width = capturedSourceCanvas.width; reviewCanvas.height = capturedSourceCanvas.height;
+        reviewCanvas.getContext('2d').drawImage(capturedSourceCanvas, 0, 0);
+        setScannerStatus(`⛔ Captura rechazada: ${detection.rejectReason || 'No se encontraron las 4 marcas'}`, 'error');
+        return;
+      }
+      evaluateOMRFromCorners();
+      if (isSimulated) {
+        const ex = getActiveExam();
+        document.getElementById('studentNameInput').value = 'Sofía Martínez Hernández';
+        document.getElementById('studentGroupInput').value = ex.group || '2A';
+        refreshMatchedStudentDropdown('Sofía Martínez Hernández', ex.group || '2A', false);
+      } else {
+        await runOCROnNameAndGroup(keepCameraOpen);
+      }
+      if (document.getElementById('autoSaveSwitch').checked && lastEvaluation) saveCurrentEvaluationToHistory();
+    }
+
+    function detectFiducialCorners(canvas, skipStrict = false) {
+      const w = canvas.width, h = canvas.height;
+      const imgData = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+      const totalPx = w * h;
+      const gray = new Uint8Array(totalPx);
+      const stride = w + 1;
+      const integral = new Float64Array((w + 1) * (h + 1));
+      for (let y = 0; y < h; y++) {
+        let rowSum = 0;
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const lum = (77 * imgData[i] + 150 * imgData[i + 1] + 29 * imgData[i + 2]) >> 8;
+          gray[y * w + x] = lum; rowSum += lum;
+          integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + rowSum;
+        }
+      }
+      const boxAvg = (x0, y0, x1, y1) => {
+        const ax = Math.max(0, Math.min(w, x0 | 0)), ay = Math.max(0, Math.min(h, y0 | 0));
+        const bx = Math.max(0, Math.min(w, x1 | 0)), by = Math.max(0, Math.min(h, y1 | 0));
+        const area = (bx - ax) * (by - ay);
+        return area <= 0 ? 255 : (integral[by * stride + bx] - integral[ay * stride + bx] - integral[by * stride + ax] + integral[ay * stride + ax]) / area;
+      };
+      const rad = Math.max(20, Math.round(Math.min(w, h) * 0.055));
+      const bin = new Uint8Array(totalPx);
+      for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+        const g = gray[y * w + x];
+        if (g < boxAvg(x - rad, y - rad, x + rad, y + rad) - 28 && g < 165) bin[y * w + x] = 1;
+      }
+      const visited = new Uint8Array(totalPx), queue = new Int32Array(totalPx), candidates = [];
+      const minArea = Math.max(16, Math.round(totalPx * 0.00007)), maxArea = Math.round(totalPx * 0.008);
+      for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) {
+        const sIdx = y * w + x;
+        if (!bin[sIdx] || visited[sIdx]) continue;
+        let head = 0, tail = 0; queue[tail++] = sIdx; visited[sIdx] = 1;
+        let minX = x, maxX = x, minY = y, maxY = y, sumX = 0, sumY = 0, count = 0;
+        while (head < tail) {
+          const idx = queue[head++], cx = idx % w, cy = (idx / w) | 0;
+          count++; sumX += cx; sumY += cy;
+          if (cx < minX) minX = cx; if (cx > maxX) maxX = cx; if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+          if (cx > 1 && bin[idx - 1] && !visited[idx - 1]) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+          if (cx < w - 2 && bin[idx + 1] && !visited[idx + 1]) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+          if (cy > 1 && bin[idx - w] && !visited[idx - w]) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+          if (cy < h - 2 && bin[idx + w] && !visited[idx + w]) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+        }
+        if (count >= minArea && count <= maxArea) {
+          const bw = maxX - minX + 1, bh = maxY - minY + 1;
+          if (bw / bh >= 0.52 && bw / bh <= 1.9 && count / (bw * bh) >= 0.38) {
+            candidates.push({ x: sumX / count, y: sumY / count, size: Math.sqrt(bw * bh), contrast: 50 });
+          }
+        }
+      }
+      const defPts = [{ x: w * 0.15, y: h * 0.15 }, { x: w * 0.85, y: h * 0.15 }, { x: w * 0.85, y: h * 0.85 }, { x: w * 0.15, y: h * 0.85 }];
+      const pool = candidates.slice(0, 24);
+      let bestQuad = null, bestScore = -1;
+      for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) for (let k = j + 1; k < pool.length; k++) for (let l = k + 1; l < pool.length; l++) {
+        const quad = [pool[i], pool[j], pool[k], pool[l]].sort((a, b) => (a.x + a.y) - (b.x + b.y));
+        const tl = quad[0], br = quad[3], rem = [quad[1], quad[2]].sort((a, b) => (b.x - b.y) - (a.x - a.y)), tr = rem[0], bl = rem[1];
+        if (!(tl.x < tr.x && bl.x < br.x && tl.y < bl.y && tr.y < br.y)) continue;
+        const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y), leftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+        if (topW > w * 0.18 && leftH > h * 0.16 && topW * leftH > bestScore) {
+          bestScore = topW * leftH;
+          bestQuad = [{ x: tl.x, y: tl.y }, { x: tr.x, y: tr.y }, { x: br.x, y: br.y }, { x: bl.x, y: bl.y }];
+        }
+      }
+      if (bestQuad) return { points: bestQuad, foundCount: 4, foundFlags: [true, true, true, true], isValidSheet: true, rejectReason: '' };
+      return { points: defPts, foundCount: 0, foundFlags: [false, false, false, false], isValidSheet: false, rejectReason: 'No se detectaron las 4 esquinas negras' };
+    }
+
+    function mapNormToImage(u, v) {
+      const [tl, tr, br, bl] = corners;
+      const topX = tl.x + (tr.x - tl.x) * u, topY = tl.y + (tr.y - tl.y) * u;
+      const botX = bl.x + (br.x - bl.x) * u, botY = bl.y + (br.y - bl.y) * u;
+      return { x: topX + (botX - topX) * v, y: topY + (botY - topY) * v };
+    }
+
+    function evaluateOMRFromCorners() {
+      const ex = getActiveExam();
+      const layout = getEffectiveLayout(ex);
+      const geom = getOMRTicketGeometry(ex.count, layout);
+      const w = capturedSourceCanvas.width, h = capturedSourceCanvas.height;
+      const imgData = capturedSourceCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+      const reviewCanvas = document.getElementById('reviewCanvas');
+      reviewCanvas.width = w; reviewCanvas.height = h;
+      const ctx = reviewCanvas.getContext('2d');
+      ctx.drawImage(capturedSourceCanvas, 0, 0);
+      const sampleRadius = Math.max(3, Math.round(Math.min(w, h) * 0.01));
+
+      let correct = 0, wrong = 0, blank = 0, doubleMarks = 0;
+      const breakdown = [];
+      geom.questions.forEach(item => {
+        const darknessScores = item.optUs.map(u => {
+          const pt = mapNormToImage(u, item.v);
+          return measureBubbleDarkness(imgData, w, h, Math.round(pt.x), Math.round(pt.y), sampleRadius);
+        });
+        const sorted = [...darknessScores].sort((a, b) => b - a);
+        const maxDark = sorted[0], secondDark = sorted[1];
+        const avgOthers = (darknessScores.reduce((a, b) => a + b, 0) - maxDark) / 3;
+        let detectedOpt = null, isDoubleMark = false;
+        if (maxDark - avgOthers > 18 && maxDark > 56) {
+          if (secondDark - ((sorted[2] + sorted[3]) / 2) > 16 && (maxDark - secondDark) < 13) isDoubleMark = true;
+          else detectedOpt = OPTIONS[darknessScores.indexOf(maxDark)];
+        }
+        const expectedOpt = ex.key[item.qIndex];
+        let status = isDoubleMark ? 'double' : (!detectedOpt ? 'blank' : (detectedOpt === expectedOpt ? 'correct' : 'wrong'));
+        if (status === 'correct') correct++; else if (status === 'wrong') wrong++; else if (status === 'double') doubleMarks++; else blank++;
+        breakdown.push({ q: item.qNumber, detected: isDoubleMark ? 'DOBLE' : (detectedOpt || '-'), expected: expectedOpt, status });
+
+        OPTIONS.forEach((opt, idx) => {
+          const pt = mapNormToImage(item.optUs[idx], item.v);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, sampleRadius * 1.3, 0, Math.PI * 2); ctx.lineWidth = 2.2;
+          if (opt === expectedOpt && status === 'correct') { ctx.strokeStyle = '#16a34a'; ctx.stroke(); }
+          else if (opt === detectedOpt && status === 'wrong') { ctx.strokeStyle = '#dc2626'; ctx.stroke(); }
+        });
+      });
+
+      corners.forEach(pt => {
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2); ctx.fillStyle = '#2563eb'; ctx.fill();
+      });
+
+      const score = ((correct / ex.count) * 10).toFixed(1);
+      lastEvaluation = { correct, wrong, blank, doubleMarks, score, breakdown };
+      document.getElementById('currentScore').textContent = score;
+      document.getElementById('statCorrect').textContent = `${correct} Aciertos`;
+      document.getElementById('statWrong').textContent = `${wrong} Errores`;
+      document.getElementById('statBlank').textContent = `${blank} Blancos`;
+      document.getElementById('btnSaveResult').disabled = false;
+      renderBreakdownGrid(breakdown);
+    }
+
+    function measureBubbleDarkness(imgData, w, h, cx, cy, r) {
+      let sum = 0, count = 0;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r) continue;
+        const px = cx + dx, py = cy + dy;
+        if (px < 0 || py < 0 || px >= w || py >= h) continue;
+        const idx = (py * w + px) * 4;
+        sum += 255 - ((imgData[idx] + imgData[idx + 1] + imgData[idx + 2]) / 3);
+        count++;
+      }
+      return count > 0 ? sum / count : 0;
+    }
+
+    function renderBreakdownGrid(breakdown) {
+      const container = document.getElementById('breakdownGrid');
+      container.innerHTML = '';
+      breakdown.forEach(item => {
+        const div = document.createElement('div');
+        div.style.cssText = 'padding:5px 7px; border-radius:6px; font-size:0.76rem; font-weight:700; display:flex; justify-content:space-between; cursor:pointer;';
+        div.style.background = item.status === 'correct' ? 'var(--success-light)' : (item.status === 'wrong' ? 'var(--danger-light)' : 'var(--warning-light)');
+        div.textContent = `${item.q}. ${item.detected} (${item.expected})`;
+        div.onclick = () => {
+          const a = prompt(`Reactivo ${item.q}: A, B, C, D, -`, item.detected);
+          if (!a) return;
+          const v = a.trim().toUpperCase();
+          if (['A', 'B', 'C', 'D', '-'].includes(v)) {
+            item.detected = v;
+            item.status = v === '-' ? 'blank' : (v === item.expected ? 'correct' : 'wrong');
+            v2Recount();
+          }
+        };
+        container.appendChild(div);
+      });
+    }
+
+    async function runOCROnNameAndGroup(silentMode) {
+      if (!silentMode) setScannerStatus('Leyendo nombre por OCR...', 'info');
+      const fallbackGrp = getActiveCaptureGroup();
+      document.getElementById('studentGroupInput').value = fallbackGrp;
+      refreshMatchedStudentDropdown('', fallbackGrp, false);
+      if (!silentMode) setScannerStatus(`✅ Hoja calificada. Verifica el nombre y presiona Guardar.`, 'success');
+    }
+
+    function generateSimulatedSheet() {
+      const ex = getActiveExam();
+      const layout = getEffectiveLayout(ex);
+      const geom = getOMRTicketGeometry(ex.count, layout);
+      const w = 850, h = 1120;
+      capturedSourceCanvas.width = w; capturedSourceCanvas.height = h;
+      const ctx = capturedSourceCanvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      const mX = w * 0.05, mY = h * 0.042, spanW = w * 0.90, spanH = h * 0.916, fSize = 26;
+      [[mX, mY], [w - mX, mY], [mX, h - mY], [w - mX, h - mY]].forEach(([cx, cy]) => {
+        ctx.fillStyle = '#000'; ctx.fillRect(cx - fSize / 2, cy - fSize / 2, fSize, fSize);
+      });
+      geom.questions.forEach(item => {
+        const py = mY + item.v * spanH;
+        const simChoice = (item.qIndex % 7 === 0) ? OPTIONS[(OPTIONS.indexOf(ex.key[item.qIndex]) + 1) % 4] : ex.key[item.qIndex];
+        OPTIONS.forEach((opt, idx) => {
+          const bx = mX + item.optUs[idx] * spanW;
+          ctx.beginPath(); ctx.arc(bx, py, 9, 0, Math.PI * 2);
+          if (opt === simChoice) { ctx.fillStyle = '#111'; ctx.fill(); } else { ctx.strokeStyle = '#000'; ctx.stroke(); }
+        });
+      });
+    }
+
+    function setupCornerDragging(canvas) {
+      const getCoords = (evt) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) };
+      };
+      canvas.addEventListener('mousedown', (e) => {
+        const pos = getCoords(e);
+        draggingCornerIdx = corners.findIndex(pt => Math.hypot(pt.x - pos.x, pt.y - pos.y) < 45);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (draggingCornerIdx === -1) return;
+        corners[draggingCornerIdx] = getCoords(e);
+        evaluateOMRFromCorners();
+      });
+      window.addEventListener('mouseup', () => { draggingCornerIdx = -1; });
+    }
+
+    function setScannerStatus(msg, type) {
+      const el = document.getElementById('scannerStatus');
+      el.textContent = msg; el.className = 'status-msg ' + (type || 'info');
+    }
+
+    function bindResultsControls() {
+      document.getElementById('searchResultsInput').addEventListener('input', (e) => { resultsSearchQuery = e.target.value.trim().toLowerCase(); renderResultsTable(); });
+      document.getElementById('filterExamResults').addEventListener('change', renderResultsTable);
+      document.getElementById('filterGroupResults').addEventListener('change', renderResultsTable);
+      document.getElementById('btnPrintResults').addEventListener('click', () => window.print());
+
+      document.getElementById('btnExportCSV').addEventListener('click', () => {
+        const filtered = getFilteredResults();
+        const csv = '\ufeffAlumno,Grupo,Examen,Aciertos,Total,Calificacion,Fecha\n' + filtered.map(r => `"${r.studentName}","${r.studentGroup}","${r.examTitle}",${r.correct},${r.total},${r.score},"${r.date}"`).join('\n');
+        v2Download('calificaciones_omr.csv', csv, 'text/csv;charset=utf-8');
+      });
+
+      document.getElementById('btnClearResults').addEventListener('click', () => {
+        if (!results.length || !confirm('¿Borrar todo el historial de calificaciones?')) return;
+        const now = Date.now();
+        results.forEach(r => { if (r.id) deletedItems.results[r.id] = now; });
+        saveDeletedItems();
+        results = [];
+        saveResults();
+        logAuditEvent('HISTORIAL BORRADO', 'Se borró el historial de calificaciones del Room');
+        renderResultsTable();
+      });
+
+      document.getElementById('btnCloseModal').addEventListener('click', () => document.getElementById('imageModal').classList.remove('open'));
+    }
+
+    function getFilteredResults() {
+      const examFilter = document.getElementById('filterExamResults').value;
+      const groupFilter = document.getElementById('filterGroupResults').value;
+      return results.filter(r => {
+        if (examFilter !== 'ALL' && r.examId !== examFilter) return false;
+        if (groupFilter !== 'ALL' && (r.studentGroup || '').trim() !== groupFilter) return false;
+        if (resultsSearchQuery && !`${r.studentName} ${r.studentGroup} ${r.examTitle}`.toLowerCase().includes(resultsSearchQuery)) return false;
+        return true;
+      });
+    }
+
+    function renderResultsTable() {
+      updateResultsBadge();
+      const filtered = getFilteredResults();
+      document.getElementById('summaryCount').textContent = filtered.length;
+      if (filtered.length > 0) {
+        const avg = filtered.reduce((acc, r) => acc + parseFloat(r.score), 0) / filtered.length;
+        const passed = filtered.filter(r => parseFloat(r.score) >= 6.0).length;
+        document.getElementById('summaryAvg').textContent = avg.toFixed(1);
+        document.getElementById('summaryPass').textContent = Math.round((passed / filtered.length) * 100) + '%';
+      } else {
+        document.getElementById('summaryAvg').textContent = '0.0';
+        document.getElementById('summaryPass').textContent = '0%';
+      }
+
+      const tbody = document.getElementById('resultsTableBody');
+      tbody.innerHTML = filtered.length ? '' : '<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--text-muted);">Sin calificaciones registradas.</td></tr>';
+      filtered.forEach(item => {
+        const tr = document.createElement('tr');
+        const thumbHtml = item.thumbnail ? `<img src="${item.thumbnail}" class="thumb-img">` : 'Sin img';
+        tr.innerHTML = `
+          <td>${thumbHtml}</td>
+          <td><strong>${escapeHtml(item.studentName)}</strong></td>
+          <td>${escapeHtml(item.studentGroup || '')}</td>
+          <td>${escapeHtml(item.examTitle)}</td>
+          <td>${item.correct} / ${item.total}</td>
+          <td style="font-weight:800;">${item.score}</td>
+          <td style="font-size:0.78rem;">${escapeHtml(item.date)}</td>
+          <td><button type="button" class="btn btn-danger btn-sm">Borrar</button></td>
+        `;
+        const imgEl = tr.querySelector('.thumb-img');
+        if (imgEl) imgEl.onclick = () => { document.getElementById('modalImage').src = item.thumbnail; document.getElementById('imageModal').classList.add('open'); };
+        tr.querySelector('button').onclick = () => {
+          deletedItems.results[item.id] = Date.now();
+          saveDeletedItems();
+          results = results.filter(r => r.id !== item.id);
+          saveResults();
+          logAuditEvent('CALIFICACIÓN BORRADA', `Se borró la calificación de "${item.studentName}" en "${item.examTitle}"`);
+          renderResultsTable();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateResultsBadge() { document.getElementById('resultsBadge').textContent = results.length; }
+    function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    const CLOUD_API_URL = '/api/sync';
+    let currentCloudRoom = '';
+    let cloudPollTimer = null;
+    let cloudPushTimer = null;
+    let isCloudSyncing = false;
+
+    function initCloudSync() {
+      document.getElementById('btnCloudSyncNow').addEventListener('click', () => {
+        if (currentCloudRoom) syncWithCloud(true);
+      });
+    }
+
+    function updateCloudStatusUI(state, text) {
+      const pill = document.getElementById('cloudStatusPill');
+      const label = document.getElementById('cloudStatusText');
+      if (!pill || !label) return;
+      pill.className = 'cloud-status-pill ' + (state || '');
+      label.textContent = text;
+    }
+
+    function connectCloudRoom(roomCode) {
+      currentCloudRoom = roomCode;
+      updateCloudStatusUI('syncing', `Sincronizando ${roomCode}...`);
+      syncWithCloud(true);
+
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
+      cloudPollTimer = setInterval(() => {
+        if (currentCloudRoom && !isCloudSyncing) syncWithCloud(false);
+      }, 12000);
+    }
+
+    function scheduleCloudPush() {
+      if (!currentCloudRoom) return;
+      if (cloudPushTimer) clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => syncWithCloud(true), 1000);
+    }
+
+    function mergeCollectionById(localArr, remoteArr, deletedMap = {}) {
+      const map = new Map();
+      const now = Date.now();
+      (Array.isArray(localArr) ? localArr : []).forEach(item => {
+        if (item && item.id) {
+          const delTs = deletedMap[item.id] || 0;
+          if (!delTs || (item._updatedAt || 0) > delTs) map.set(item.id, item);
+        }
+      });
+      (Array.isArray(remoteArr) ? remoteArr : []).forEach(rItem => {
+        if (!rItem || !rItem.id) return;
+        const delTs = deletedMap[rItem.id] || 0;
+        const rTs = rItem._updatedAt || 0;
+        if (delTs && rTs <= delTs) return;
+        const existing = map.get(rItem.id);
+        if (!existing || rTs > (existing._updatedAt || 0)) {
+          map.set(rItem.id, { ...rItem, thumbnail: rItem.thumbnail || (existing && existing.thumbnail) || '', _updatedAt: rTs || now });
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    async function syncWithCloud(pushLocalFirst = false) {
+      if (!currentCloudRoom || !authSession || !authSession.token || isCloudSyncing) return;
+      isCloudSyncing = true;
+      updateCloudStatusUI('syncing', `Sincronizando ${currentCloudRoom}...`);
+
+      try {
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + authSession.token
+        };
+
+        let response;
+        if (pushLocalFirst || pendingAuditEvents.length > 0) {
+          const eventsToSend = [...pendingAuditEvents];
+          pendingAuditEvents = [];
+          const lightResults = results.slice(0, 150).map(r => ({
+            ...r,
+            thumbnail: (r.thumbnail && r.thumbnail.length < 45000) ? r.thumbnail : ''
+          }));
+
+          response = await fetch(CLOUD_API_URL, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              actor: authSession.actor || 'Docente',
+              exams,
+              students,
+              results: lightResults,
+              deletedItems,
+              auditEvents: eventsToSend
+            })
+          });
+        } else {
+          response = await fetch(CLOUD_API_URL, { method: 'GET', headers });
+        }
+
+        if (response.status === 401 || response.status === 403) {
+          const errData = await response.json().catch(() => ({}));
+          lockScreenWithMessage(errData.message || 'Tu sesión caducó o fue suspendida. Inicia sesión nuevamente.', currentCloudRoom);
+          return;
+        }
+
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const payload = await response.json();
+        applyMergedCloudData(payload);
+
+        const timeStr = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        updateCloudStatusUI('online', `Sincronizado (${timeStr})`);
+      } catch (err) {
+        updateCloudStatusUI('error', `Sin conexión D1 — Guardado local`);
+      } finally {
+        isCloudSyncing = false;
+      }
+    }
+
+    function applyMergedCloudData(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      let changed = false;
+
+      if (payload.deletedItems) {
+        ['exams', 'students', 'results'].forEach(col => {
+          const remDel = payload.deletedItems[col] || {};
+          Object.keys(remDel).forEach(id => {
+            if (!deletedItems[col][id] || remDel[id] > deletedItems[col][id]) deletedItems[col][id] = remDel[id];
+          });
+        });
+        saveDeletedItems();
+      }
+
+      if (Array.isArray(payload.exams)) {
+        const mergedExams = mergeCollectionById(exams, payload.exams, deletedItems.exams);
+        if (mergedExams.length > 0 && JSON.stringify(mergedExams) !== JSON.stringify(exams)) {
+          exams = mergedExams;
+          if (!exams.some(e => e.id === activeExamId)) activeExamId = exams[0].id;
+          localStorage.setItem(STORAGE_EXAMS_KEY, JSON.stringify(exams));
+          changed = true;
+        }
+      }
+
+      if (Array.isArray(payload.students)) {
+        const mergedStudents = mergeCollectionById(students, payload.students, deletedItems.students);
+        if (JSON.stringify(mergedStudents) !== JSON.stringify(students)) {
+          students = mergedStudents;
+          localStorage.setItem(STORAGE_STUDENTS_KEY, JSON.stringify(students));
+          changed = true;
+        }
+      }
+
+      if (Array.isArray(payload.results)) {
+        const mergedResults = mergeCollectionById(results, payload.results, deletedItems.results);
+        if (JSON.stringify(mergedResults) !== JSON.stringify(results)) {
+          results = mergedResults;
+          localStorage.setItem(STORAGE_RESULTS_KEY, JSON.stringify(results));
+          changed = true;
+        }
+      }
+
+      if (Array.isArray(payload.logs)) {
+        auditLogsList = payload.logs;
+        renderAuditLogs();
+      }
+
+      if (changed) {
+        populateAcademicFilterDropdowns();
+        renderExamSelector();
+        loadActiveExamToUI();
+        renderStudentsTable();
+        renderResultsTable();
+      }
+    }
+
+    function v2Recount() {
+      const e = lastEvaluation; if (!e) return;
+      e.correct = e.breakdown.filter(b => b.status === 'correct').length;
+      e.wrong = e.breakdown.filter(b => b.status === 'wrong').length;
+      e.blank = e.breakdown.filter(b => b.status === 'blank').length;
+      e.score = (10 * e.correct / e.breakdown.length).toFixed(1);
+      document.getElementById('currentScore').textContent = e.score;
+      document.getElementById('statCorrect').textContent = e.correct + ' Aciertos';
+      document.getElementById('statWrong').textContent = e.wrong + ' Errores';
+      document.getElementById('statBlank').textContent = e.blank + ' Blancos';
+      renderBreakdownGrid(e.breakdown);
+    }
+
+    function v2Download(name, body, type) {
+      const u = URL.createObjectURL(new Blob([body], { type }));
+      const a = document.createElement('a'); a.href = u; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+    }
+
+    function v2Init() {
+      const el = id => document.getElementById(id);
+      el('v2Backup').onclick = () => v2Download('OMR-respaldo.json', JSON.stringify({ format: 'OMR2', exams, students, results }, null, 2), 'application/json');
+      el('v2Restore').onclick = () => el('v2File').click();
+      el('v2File').onchange = async e => {
+        try {
+          const d = JSON.parse(await e.target.files[0].text());
+          exams = d.exams; students = d.students; results = d.results;
+          saveExams(); saveStudents(); saveResults();
+          location.reload();
+        } catch (err) { alert('Error: ' + err.message); }
+      };
+      el('v2Stats').onclick = () => { const p = el('v2Panel'); p.hidden = !p.hidden; p.innerHTML = '<h3>Análisis por reactivo</h3><p>Usa los filtros en la pestaña Resultados.</p>'; };
+      el('v2Export').onclick = () => v2Download('OMR-reactivos.csv', 'Examen,Reactivo\n', 'text/csv');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { init(); v2Init(); });
+  })();
+  </script>
+</body>
+</html>

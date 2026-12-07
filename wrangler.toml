@@ -1,0 +1,8 @@
+name = "calificador-omr-pro"
+pages_build_output_dir = "."
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "omr_pro_db"
+database_id = "PEGA_AQUI_TU_DATABASE_ID"
